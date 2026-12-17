@@ -1,5 +1,6 @@
 import hashlib
 import hmac
+import time
 
 from django.conf import settings
 from django.utils import timezone
@@ -8,7 +9,7 @@ from rest_framework import permissions, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import BankingConnection
+from .models import BankingConnection, PluggyWebhookEvent
 from .serializers import (
     BankingConnectionSerializer,
     CompleteConnectionSerializer,
@@ -16,7 +17,12 @@ from .serializers import (
     PluggyWebhookSerializer,
 )
 from .services import PluggyClient, PluggyError
-from .tasks import sync_banking_connection
+from .tasks import (
+    delete_pluggy_transactions,
+    sync_banking_connection,
+    sync_pluggy_created_transactions,
+    sync_pluggy_transaction_ids,
+)
 
 
 class ConnectTokenView(APIView):
@@ -98,14 +104,42 @@ class PluggyWebhookView(APIView):
     def post(self, request):
         secret = settings.PLUGGY_WEBHOOK_SECRET
         if secret:
-            signature = request.headers.get("X-Pluggy-Signature", "")
-            digest = hmac.new(secret.encode(), request.body, hashlib.sha256).hexdigest()
-            if not hmac.compare_digest(signature, digest):
+            signature_header = request.headers.get("X-Pluggy-Signature", "")
+            parts = dict(part.strip().split("=", 1) for part in signature_header.split(",") if "=" in part)
+            timestamp = parts.get("t")
+            signature = parts.get("v1")
+            try:
+                timestamp_number = int(timestamp)
+            except (TypeError, ValueError):
+                return Response({"detail": "Assinatura inválida."}, status=status.HTTP_401_UNAUTHORIZED)
+            if abs(time.time() - timestamp_number) > 300:
+                return Response({"detail": "Assinatura expirada."}, status=status.HTTP_401_UNAUTHORIZED)
+            expected = hmac.new(secret.encode(), f"{timestamp}.{request.body.decode()}".encode(), hashlib.sha256).hexdigest()
+            if not signature or not hmac.compare_digest(signature, expected):
                 return Response({"detail": "Assinatura inválida."}, status=status.HTTP_401_UNAUTHORIZED)
 
+        client_id = request.data.get("clientId")
+        if client_id and settings.PLUGGY_CLIENT_ID and client_id != settings.PLUGGY_CLIENT_ID:
+            return Response({"detail": "Aplicação Pluggy inválida."}, status=status.HTTP_401_UNAUTHORIZED)
+
+        event_id = request.data.get("eventId")
+        event = request.data.get("event", "")
         item_id = request.data.get("itemId") or request.data.get("item_id")
+        if event_id:
+            webhook_event, created = PluggyWebhookEvent.objects.get_or_create(
+                event_id=str(event_id),
+                defaults={
+                    "event": event,
+                    "item_id": str(item_id or ""),
+                    "account_id": str(request.data.get("accountId") or ""),
+                    "payload": request.data,
+                },
+            )
+            if not created:
+                return Response(status=status.HTTP_202_ACCEPTED)
+
         if not item_id:
-            return Response({"detail": "itemId não informado."}, status=status.HTTP_400_BAD_REQUEST)
+            return Response(status=status.HTTP_202_ACCEPTED)
 
         connection = BankingConnection.objects.filter(item_id=str(item_id)).first()
         if not connection:
@@ -113,5 +147,30 @@ class PluggyWebhookView(APIView):
 
         connection.updated_at = timezone.now()
         connection.save(update_fields=["updated_at"])
-        sync_banking_connection.delay(connection.id)
+
+        if event in ("item/created", "item/updated"):
+            sync_banking_connection.delay(connection.id)
+        elif event == "item/error":
+            error = request.data.get("error") or {}
+            connection.status = BankingConnection.Status.LOGIN_ERROR
+            connection.sync_error_code = str(error.get("code") or "ITEM_ERROR")
+            connection.sync_error_message = "A Pluggy informou um erro na conexão bancária."
+            connection.save(update_fields=["status", "sync_error_code", "sync_error_message", "updated_at"])
+        elif event == "item/deleted":
+            connection.status = BankingConnection.Status.DISCONNECTED
+            connection.save(update_fields=["status", "updated_at"])
+
+        account_id = request.data.get("accountId")
+        if event == "transactions/updated":
+            transaction_ids = request.data.get("transactionIds") or []
+            sync_pluggy_transaction_ids.delay(str(account_id), transaction_ids)
+        elif event == "transactions/deleted":
+            delete_pluggy_transactions.delay(request.data.get("transactionIds") or [])
+        elif event == "transactions/created":
+            created_link = request.data.get("createdTransactionsLinkV2") or request.data.get("createdTransactionsLink")
+            if account_id and created_link:
+                sync_pluggy_created_transactions.delay(str(account_id), created_link)
+
+        if event_id:
+            PluggyWebhookEvent.objects.filter(event_id=str(event_id)).update(processed_at=timezone.now())
         return Response(status=status.HTTP_202_ACCEPTED)

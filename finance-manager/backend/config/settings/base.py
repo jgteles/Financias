@@ -28,6 +28,8 @@ INSTALLED_APPS = [
     "django_filters",
     "apps.users.apps.UsersConfig",
     "apps.banking.apps.BankingConfig",
+    "apps.accounts.apps.AccountsConfig",
+    "apps.transactions.apps.TransactionsConfig",
 ]
 
 MIDDLEWARE = [

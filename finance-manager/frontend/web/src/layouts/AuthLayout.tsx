@@ -1,19 +1,24 @@
 import { Outlet, Link } from 'react-router-dom'
+import { Col, Layout, Row, Typography } from 'antd'
 
 export default function AuthLayout() {
   return (
-    <main className="grid min-h-screen bg-mint lg:grid-cols-[1fr_0.88fr]">
-      <section className="hidden flex-col justify-between bg-forest p-12 text-white lg:flex">
-        <Link to="/" className="text-xl font-bold">Finance Manager</Link>
-        <div className="max-w-md">
-          <p className="mb-4 text-sm uppercase text-emerald-200">Sua vida financeira, organizada</p>
-          <h1 className="text-4xl font-semibold leading-tight">Uma visão clara para decidir melhor.</h1>
-        </div>
-        <p className="text-sm text-emerald-100">Plataforma em fase fundacional</p>
-      </section>
-      <section className="flex items-center justify-center px-6 py-10">
-        <Outlet />
-      </section>
-    </main>
+    <Layout className="auth-layout">
+      <Row>
+        <Col xs={0} lg={12}>
+          <section className="auth-brand-panel">
+            <Link to="/" className="auth-brand-link"><Typography.Title level={4} style={{ color: 'white', margin: 0 }}>Finance Manager</Typography.Title></Link>
+            <div>
+              <Typography.Text style={{ color: '#b8d8ca', textTransform: 'uppercase' }}>Sua vida financeira, organizada</Typography.Text>
+              <Typography.Title level={1} style={{ color: 'white', maxWidth: 480, marginTop: 16 }}>Uma visão clara para decidir melhor.</Typography.Title>
+            </div>
+            <Typography.Text style={{ color: '#d8e9e1' }}>Plataforma em fase fundacional</Typography.Text>
+          </section>
+        </Col>
+        <Col xs={24} lg={12}>
+          <section className="auth-form-panel"><Outlet /></section>
+        </Col>
+      </Row>
+    </Layout>
   )
 }

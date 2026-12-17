@@ -1,4 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
+import { Alert, Button, Form, Input, Typography } from 'antd'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link } from 'react-router-dom'
@@ -12,19 +13,20 @@ export default function ForgotPasswordPage() {
   const { register, handleSubmit, formState: { errors } } = useForm<FormData>({ resolver: zodResolver(schema) })
 
   return (
-    <div className="w-full max-w-md">
-      <h1 className="mb-2 text-3xl font-semibold text-ink">Recuperar senha</h1>
+    <div className="auth-form">
+      <Typography.Title level={2}>Recuperar senha</Typography.Title>
       {sent ? (
-        <div className="mt-6 border-l-4 border-forest bg-white px-5 py-4 text-sm text-slate-700">Se o e-mail estiver cadastrado, enviaremos instruções de recuperação.</div>
+        <Alert className="auth-alert" type="success" showIcon message="Se o e-mail estiver cadastrado, enviaremos instruções de recuperação." />
       ) : (
         <form onSubmit={handleSubmit(() => setSent(true))}>
-          <p className="mb-8 text-sm text-slate-600">Informe o e-mail associado à sua conta.</p>
-          <label className="block text-sm font-medium text-ink">E-mail<input {...register('email')} type="email" className="mt-2 w-full border border-slate-300 bg-white px-4 py-3 outline-none focus:border-forest" /></label>
-          {errors.email && <p className="mt-1 text-xs text-red-600">{errors.email.message}</p>}
-          <button className="mt-6 w-full bg-forest px-4 py-3 font-semibold text-white">Enviar instruções</button>
+          <Typography.Paragraph type="secondary">Informe o e-mail associado à sua conta.</Typography.Paragraph>
+          <Form.Item label="E-mail" validateStatus={errors.email ? 'error' : undefined} help={errors.email?.message}>
+            <Input {...register('email')} type="email" size="large" autoComplete="email" />
+          </Form.Item>
+          <Button type="primary" htmlType="submit" size="large" block>Enviar instruções</Button>
         </form>
       )}
-      <p className="mt-6 text-center text-sm"><Link to="/login" className="font-semibold text-forest">Voltar ao login</Link></p>
+      <Typography.Paragraph className="auth-footer"><Link to="/login">Voltar ao login</Link></Typography.Paragraph>
     </div>
   )
 }

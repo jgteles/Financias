@@ -18,6 +18,12 @@ class BankingConnection(models.Model):
     institution_name = models.CharField(max_length=255, blank=True, default="")
     consent_expires_at = models.DateTimeField(null=True, blank=True)
     last_sync_at = models.DateTimeField(null=True, blank=True)
+    initial_sync_completed = models.BooleanField(default=False)
+    last_transaction_sync_at = models.DateTimeField(null=True, blank=True)
+    last_transaction_created_at = models.DateTimeField(null=True, blank=True)
+    sync_error_code = models.CharField(max_length=64, blank=True, default="")
+    sync_error_message = models.CharField(max_length=255, blank=True, default="")
+    sync_attempt_count = models.PositiveIntegerField(default=0)
     metadata = models.JSONField(default=dict, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -27,3 +33,19 @@ class BankingConnection(models.Model):
 
     def __str__(self):
         return f"{self.institution_name or self.item_id} ({self.user.email})"
+
+
+class PluggyWebhookEvent(models.Model):
+    event_id = models.CharField(max_length=255, unique=True)
+    event = models.CharField(max_length=128)
+    item_id = models.CharField(max_length=255, blank=True, default="")
+    account_id = models.CharField(max_length=255, blank=True, default="")
+    payload = models.JSONField(default=dict, blank=True)
+    processed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("-created_at",)
+
+    def __str__(self):
+        return f"{self.event} ({self.event_id})"

@@ -1,6 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
+import { Alert, Button, Form, Input, Typography } from 'antd'
 import { useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { Controller, useForm } from 'react-hook-form'
 import { Link, useNavigate } from 'react-router-dom'
 import { z } from 'zod'
 import { useAuth } from '../contexts/AuthContext'
@@ -12,7 +13,7 @@ export default function LoginPage() {
   const { login } = useAuth()
   const navigate = useNavigate()
   const [error, setError] = useState('')
-  const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<FormData>({ resolver: zodResolver(schema) })
+  const { control, handleSubmit, formState: { errors, isSubmitting } } = useForm<FormData>({ resolver: zodResolver(schema) })
 
   const submit = async (data: FormData) => {
     setError('')
@@ -23,17 +24,19 @@ export default function LoginPage() {
   }
 
   return (
-    <form onSubmit={handleSubmit(submit)} className="w-full max-w-md">
-      <h1 className="mb-2 text-3xl font-semibold text-ink">Acesse sua conta</h1>
-      <p className="mb-8 text-sm text-slate-600">Use o e-mail cadastrado para continuar.</p>
-      {error && <div role="alert" className="mb-5 border-l-4 border-coral bg-white px-4 py-3 text-sm text-red-700">{error}</div>}
-      <label className="block text-sm font-medium text-ink">E-mail<input {...register('email')} type="email" className="mt-2 w-full border border-slate-300 bg-white px-4 py-3 outline-none focus:border-forest" /></label>
-      {errors.email && <p className="mt-1 text-xs text-red-600">{errors.email.message}</p>}
-      <label className="mt-5 block text-sm font-medium text-ink">Senha<input {...register('password')} type="password" className="mt-2 w-full border border-slate-300 bg-white px-4 py-3 outline-none focus:border-forest" /></label>
-      {errors.password && <p className="mt-1 text-xs text-red-600">{errors.password.message}</p>}
-      <div className="mt-3 text-right"><Link to="/recuperar-senha" className="text-sm text-forest underline">Esqueci minha senha</Link></div>
-      <button disabled={isSubmitting} className="mt-6 w-full bg-forest px-4 py-3 font-semibold text-white hover:bg-[#245648] disabled:opacity-60">{isSubmitting ? 'Entrando...' : 'Entrar'}</button>
-      <p className="mt-6 text-center text-sm text-slate-600">Novo por aqui? <Link to="/cadastro" className="font-semibold text-forest">Criar conta</Link></p>
+    <form onSubmit={handleSubmit(submit)} className="auth-form">
+      <Typography.Title level={2}>Acesse sua conta</Typography.Title>
+      <Typography.Paragraph type="secondary">Use o e-mail cadastrado para continuar.</Typography.Paragraph>
+      {error && <Alert className="auth-alert" type="error" showIcon message={error} />}
+      <Form.Item label="E-mail" validateStatus={errors.email ? 'error' : undefined} help={errors.email?.message}>
+        <Controller control={control} name="email" render={({ field }) => <Input {...field} type="email" size="large" autoComplete="email" />} />
+      </Form.Item>
+      <Form.Item label="Senha" validateStatus={errors.password ? 'error' : undefined} help={errors.password?.message}>
+        <Controller control={control} name="password" render={({ field }) => <Input.Password {...field} size="large" autoComplete="current-password" />} />
+      </Form.Item>
+      <div className="auth-forgot-link"><Link to="/recuperar-senha">Esqueci minha senha</Link></div>
+      <Button type="primary" htmlType="submit" size="large" block loading={isSubmitting}>Entrar</Button>
+      <Typography.Paragraph className="auth-footer" type="secondary">Novo por aqui? <Link to="/cadastro">Criar conta</Link></Typography.Paragraph>
     </form>
   )
 }

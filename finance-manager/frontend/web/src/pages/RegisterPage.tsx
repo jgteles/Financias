@@ -1,4 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
+import { Alert, Button, Form, Input, Typography } from 'antd'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link, useNavigate } from 'react-router-dom'
@@ -27,18 +28,21 @@ export default function RegisterPage() {
   }
 
   return (
-    <form onSubmit={handleSubmit(submit)} className="w-full max-w-md">
-      <h1 className="mb-2 text-3xl font-semibold text-ink">Crie sua conta</h1>
-      <p className="mb-8 text-sm text-slate-600">Comece a organizar suas finanças em um único lugar.</p>
-      {error && <div role="alert" className="mb-5 border-l-4 border-coral bg-white px-4 py-3 text-sm text-red-700">{error}</div>}
-      <label className="block text-sm font-medium text-ink">Nome de usuário<input {...register('username')} className="mt-2 w-full border border-slate-300 bg-white px-4 py-3 outline-none focus:border-forest" /></label>
-      {errors.username && <p className="mt-1 text-xs text-red-600">{errors.username.message}</p>}
-      <label className="mt-5 block text-sm font-medium text-ink">E-mail<input {...register('email')} type="email" className="mt-2 w-full border border-slate-300 bg-white px-4 py-3 outline-none focus:border-forest" /></label>
-      {errors.email && <p className="mt-1 text-xs text-red-600">{errors.email.message}</p>}
-      <label className="mt-5 block text-sm font-medium text-ink">Senha<input {...register('password')} type="password" className="mt-2 w-full border border-slate-300 bg-white px-4 py-3 outline-none focus:border-forest" /></label>
-      {errors.password && <p className="mt-1 text-xs text-red-600">{errors.password.message}</p>}
-      <button disabled={isSubmitting} className="mt-6 w-full bg-forest px-4 py-3 font-semibold text-white hover:bg-[#245648] disabled:opacity-60">{isSubmitting ? 'Criando conta...' : 'Criar conta'}</button>
-      <p className="mt-6 text-center text-sm text-slate-600">Já possui conta? <Link to="/login" className="font-semibold text-forest">Entrar</Link></p>
+    <form onSubmit={handleSubmit(submit)} className="auth-form">
+      <Typography.Title level={2}>Crie sua conta</Typography.Title>
+      <Typography.Paragraph type="secondary">Comece a organizar suas finanças em um único lugar.</Typography.Paragraph>
+      {error && <Alert className="auth-alert" type="error" showIcon message={error} />}
+      <Form.Item label="Nome de usuário" validateStatus={errors.username ? 'error' : undefined} help={errors.username?.message}>
+        <Input {...register('username')} size="large" autoComplete="username" />
+      </Form.Item>
+      <Form.Item label="E-mail" validateStatus={errors.email ? 'error' : undefined} help={errors.email?.message}>
+        <Input {...register('email')} type="email" size="large" autoComplete="email" />
+      </Form.Item>
+      <Form.Item label="Senha" validateStatus={errors.password ? 'error' : undefined} help={errors.password?.message}>
+        <Input.Password {...register('password')} size="large" autoComplete="new-password" />
+      </Form.Item>
+      <Button type="primary" htmlType="submit" size="large" block loading={isSubmitting}>Criar conta</Button>
+      <Typography.Paragraph className="auth-footer" type="secondary">Já possui conta? <Link to="/login">Entrar</Link></Typography.Paragraph>
     </form>
   )
 }
