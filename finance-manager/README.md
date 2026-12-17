@@ -1,0 +1,139 @@
+# Finance Manager
+
+Fundação de uma plataforma multiusuário de gestão financeira pessoal em português brasileiro. Esta fase implementa a arquitetura base e autenticação; integrações bancárias, Open Finance, IA e módulos financeiros completos ficam para etapas posteriores.
+
+## Tecnologias
+
+- Backend: Python 3.12, Django, Django REST Framework, Simple JWT, drf-spectacular, PostgreSQL, Celery e Redis.
+- Web: React, Vite, TypeScript, Tailwind CSS, React Router, Axios, TanStack Query, React Hook Form e Zod.
+- Mobile: React Native, Expo e TypeScript.
+- Infraestrutura: Docker Compose.
+
+## Arquitetura
+
+O projeto utiliza monorepositório. O backend organiza responsabilidades em apps Django independentes, compartilhando settings e serviços comuns. A API começa em `/api/v1/`. O usuário customizado usa o e-mail como identificador de login e mantém o `username` herdado da estrutura do Django.
+
+### Estrutura
+
+```text
+finance-manager/
+├── backend/
+│   ├── apps/users/
+│   ├── apps/{banking,accounts,transactions,categories,budgets,analytics,ai_assistant,notifications,automations}/
+│   ├── config/
+│   ├── Dockerfile
+│   ├── manage.py
+│   └── requirements.txt
+├── frontend/web/
+├── mobile/app/
+├── packages/shared/
+├── infrastructure/docker/
+├── docker-compose.yml
+├── .env.example
+└── README.md
+```
+
+## Requisitos
+
+- Docker Engine e Docker Compose.
+- Opcional: Node.js 20+ e Python 3.12+ para execução fora do Docker.
+
+## Configuração
+
+Copie as variáveis de exemplo:
+
+```bash
+cp .env.example .env
+```
+
+Não versionar o `.env`. Gere uma chave segura em ambientes compartilhados e use credenciais próprias. Para testar Pluggy, preencha apenas `PLUGGY_CLIENT_ID` e `PLUGGY_CLIENT_KEY` no `.env`; mantenha `PLUGGY_ENVIRONMENT=sandbox` enquanto estiver validando. `PLUGGY_WEBHOOK_SECRET` é opcional e deve ser configurado quando o webhook estiver protegido por assinatura.
+
+## Executar com Docker
+
+Na raiz do projeto:
+
+```bash
+docker compose up --build
+```
+
+Serviços:
+
+- Web: http://localhost:5173
+- API: http://localhost:8001
+- Swagger: http://localhost:8001/api/v1/docs/
+- Schema: http://localhost:8001/api/v1/schema/
+- PostgreSQL: localhost:5432
+- Redis: localhost:6379
+
+O backend executa migrations automaticamente antes de iniciar em desenvolvimento.
+
+## Migrations
+
+```bash
+docker compose exec backend python manage.py makemigrations
+docker compose exec backend python manage.py migrate
+```
+
+## Testes
+
+```bash
+docker compose exec backend python manage.py test apps.users
+```
+
+## Endpoints da fase 1
+
+| Método | Endpoint | Acesso |
+|---|---|---|
+| POST | `/api/v1/auth/register/` | Público |
+| POST | `/api/v1/auth/login/` | Público |
+| POST | `/api/v1/auth/refresh/` | Público |
+| POST | `/api/v1/auth/logout/` | Autenticado |
+| GET/PATCH | `/api/v1/auth/profile/` | Autenticado |
+| POST | `/api/v1/auth/password/change/` | Autenticado |
+| POST | `/api/v1/banking/connect-token/` | Autenticado |
+| GET | `/api/v1/banking/connections/` | Autenticado |
+| POST | `/api/v1/banking/connections/complete/` | Autenticado |
+| GET/DELETE | `/api/v1/banking/connections/{id}/` | Autenticado |
+| POST | `/api/v1/banking/connections/{id}/sync/` | Autenticado |
+| POST | `/api/v1/banking/webhooks/pluggy/` | Pluggy/webhook |
+
+## Execução local sem Docker
+
+Backend:
+
+```bash
+cd backend
+python3.12 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+python manage.py migrate
+python manage.py runserver
+```
+
+Sem `DATABASE_URL`, o backend usa SQLite apenas para desenvolvimento local rápido.
+
+Web:
+
+```bash
+cd frontend/web
+npm install
+npm run dev
+```
+
+Mobile:
+
+```bash
+cd mobile/app
+npm install
+npx expo start
+```
+
+## Decisões arquiteturais
+
+- Aplicativos Django separados por responsabilidade e configuração central compartilhada.
+- E-mail único como login, com token JWT e refresh token com blacklist.
+- Erros padronizados pela API e validação em serializers e formulários web.
+- Rotas privadas protegidas no React Router.
+- Dashboard sem dados financeiros simulados; indicadores não disponíveis são apresentados como estados vazios.
+- Nenhuma credencial bancária é armazenada no sistema. A integração Pluggy usa apenas os IDs/configurações do provedor em variáveis de ambiente.
+- Segredos por variáveis de ambiente e arquivos `.env` fora do versionamento.

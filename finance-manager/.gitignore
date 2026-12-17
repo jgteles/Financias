@@ -1,0 +1,26 @@
+# Environment
+.env
+.env.*
+!.env.example
+backend/.env
+
+# Python
+__pycache__/
+*.py[cod]
+*.sqlite3
+.venv/
+backend/staticfiles/
+
+# Node
+node_modules/
+dist/
+coverage/
+
+# Expo
+mobile/app/.expo/
+mobile/app/.env
+
+# Editors
+.vscode/
+.idea/
+.DS_Store

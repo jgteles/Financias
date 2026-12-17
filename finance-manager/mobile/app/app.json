@@ -1,0 +1,13 @@
+{
+  "expo": {
+    "name": "Finance Manager",
+    "slug": "finance-manager",
+    "scheme": "finance-manager",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "splash": { "backgroundColor": "#173f35" },
+    "android": { "adaptiveIcon": { "backgroundColor": "#173f35" }, "package": "br.com.financemanager.app" },
+    "ios": { "supportsTablet": true, "bundleIdentifier": "br.com.financemanager.app" }
+  }
+}
