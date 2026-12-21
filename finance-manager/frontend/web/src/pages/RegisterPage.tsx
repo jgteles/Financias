@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Alert, Button, Form, Input, Typography } from 'antd'
 import { useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { Controller, useForm } from 'react-hook-form'
 import { Link, useNavigate } from 'react-router-dom'
 import { z } from 'zod'
 import { useAuth } from '../contexts/AuthContext'
@@ -17,7 +17,7 @@ export default function RegisterPage() {
   const { register: registerUser } = useAuth()
   const navigate = useNavigate()
   const [error, setError] = useState('')
-  const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<FormData>({ resolver: zodResolver(schema) })
+  const { control, handleSubmit, formState: { errors, isSubmitting } } = useForm<FormData>({ resolver: zodResolver(schema), defaultValues: { username: '', email: '', password: '' } })
 
   const submit = async (data: FormData) => {
     setError('')
@@ -33,13 +33,13 @@ export default function RegisterPage() {
       <Typography.Paragraph type="secondary">Comece a organizar suas finanças em um único lugar.</Typography.Paragraph>
       {error && <Alert className="auth-alert" type="error" showIcon message={error} />}
       <Form.Item label="Nome de usuário" validateStatus={errors.username ? 'error' : undefined} help={errors.username?.message}>
-        <Input {...register('username')} size="large" autoComplete="username" />
+        <Controller control={control} name="username" render={({ field }) => <Input {...field} size="large" autoComplete="username" />} />
       </Form.Item>
       <Form.Item label="E-mail" validateStatus={errors.email ? 'error' : undefined} help={errors.email?.message}>
-        <Input {...register('email')} type="email" size="large" autoComplete="email" />
+        <Controller control={control} name="email" render={({ field }) => <Input {...field} type="email" size="large" autoComplete="email" />} />
       </Form.Item>
       <Form.Item label="Senha" validateStatus={errors.password ? 'error' : undefined} help={errors.password?.message}>
-        <Input.Password {...register('password')} size="large" autoComplete="new-password" />
+        <Controller control={control} name="password" render={({ field }) => <Input.Password {...field} size="large" autoComplete="new-password" />} />
       </Form.Item>
       <Button type="primary" htmlType="submit" size="large" block loading={isSubmitting}>Criar conta</Button>
       <Typography.Paragraph className="auth-footer" type="secondary">Já possui conta? <Link to="/login">Entrar</Link></Typography.Paragraph>
