@@ -3,6 +3,8 @@ from collections import defaultdict
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import status
+from rest_framework.exceptions import ValidationError
+from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -10,10 +12,13 @@ from apps.banking.models import BankingConnection
 
 from .models import InvestmentSnapshot, InvestmentSyncState, PortfolioSnapshot
 from .serializers import (
+    B3ImportRequestSerializer, B3ImportResultSerializer,
     InvestmentListQuerySerializer, InvestmentSerializer, InvestmentTransactionSerializer, PeriodQuerySerializer,
     ProfitabilityQuerySerializer, ProfitabilitySerializer, SnapshotSerializer, SummarySerializer,
     SyncRequestSerializer, SyncResponseSerializer,
 )
+from .services.b3_import import import_statement
+from .services.b3_statement import StatementError, read_statement
 from .services.portfolio import (
     ASSET_CLASSES, BASE_CURRENCY, METHODS, build_profitability, build_summary, investment_metrics, load_portfolio, period_start, portfolio_today,
     visible_investments,
@@ -160,3 +165,24 @@ class InvestmentSyncView(APIView):
         for connection_id in ids:
             sync_connection_investments.delay(connection_id, full=serializer.validated_data["full"])
         return Response({"connections": len(ids)}, status=status.HTTP_202_ACCEPTED)
+
+
+class B3ImportView(APIView):
+    parser_classes = (MultiPartParser,)
+
+    @extend_schema(request=B3ImportRequestSerializer, responses=B3ImportResultSerializer)
+    def post(self, request):
+        """Importa um extrato da B3. Sem ``confirm``, só devolve o que aconteceria."""
+        serializer = B3ImportRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        connection = get_object_or_404(
+            BankingConnection.objects.exclude(status=BankingConnection.Status.DISCONNECTED),
+            user=request.user, id=data["connection"],
+        )
+        try:
+            statement = read_statement(data["file"])
+        except StatementError as exc:
+            raise ValidationError({"file": [str(exc)]}) from exc
+        result = import_statement(connection, statement, data["institutions"], data["confirm"])
+        return Response(B3ImportResultSerializer(result).data)

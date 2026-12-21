@@ -103,6 +103,7 @@ docker compose exec backend python manage.py test
 | GET | `/api/v1/investments/{id}/` | Autenticado |
 | GET | `/api/v1/investments/{id}/transactions/` | Autenticado |
 | POST | `/api/v1/investments/sync/` (`full`) | Autenticado |
+| POST | `/api/v1/investments/import/b3/` (`file`, `connection`, `institutions`, `confirm`) | Autenticado |
 
 ## Investimentos e rentabilidade
 

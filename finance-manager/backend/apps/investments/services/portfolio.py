@@ -133,6 +133,9 @@ def build_book(investment, transactions):
             quantity -= units if item.direction == Direction.DEBIT else ZERO
         elif is_reinvested(item):
             quantity += units
+        elif kind == Type.OTHER and item.direction == Direction.DEBIT:
+            # Ex.: fração retirada da posição após bonificação ou desdobro.
+            quantity = max(quantity - units, ZERO)
 
     closed = not investment.is_reported or investment.current_balance == 0
     expected = ZERO if closed else investment.quantity

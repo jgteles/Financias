@@ -196,3 +196,63 @@ class SnapshotSerializer(serializers.Serializer):
     unrealized_profit = money(allow_null=True)
     income_received = money(allow_null=True)
     simple_return = percentage()
+
+
+class B3ImportRequestSerializer(serializers.Serializer):
+    MAX_FILE_SIZE = 5 * 1024 * 1024
+
+    file = serializers.FileField(help_text="Extrato de Negociação ou de Movimentação da B3 (.xlsx)")
+    connection = serializers.IntegerField(min_value=1)
+    institutions = serializers.ListField(
+        child=serializers.CharField(), default=list, help_text="Corretoras do extrato a importar; vazio importa todas",
+    )
+    confirm = serializers.BooleanField(default=False, help_text="Sem confirmação, nada é gravado")
+
+    def validate_file(self, value):
+        if value.size > self.MAX_FILE_SIZE:
+            raise serializers.ValidationError("O arquivo deve ter no máximo 5 MB. Exporte um período menor.")
+        return value
+
+
+def quantity(**kwargs):
+    return serializers.DecimalField(max_digits=28, decimal_places=10, **kwargs)
+
+
+class B3ImportAssetSerializer(serializers.Serializer):
+    code = serializers.CharField()
+    name = serializers.CharField()
+    imported = serializers.IntegerField()
+    covered = serializers.IntegerField(help_text="Linhas que a Pluggy já informa")
+    repeated = serializers.IntegerField(help_text="Linhas importadas antes")
+    kept_original = serializers.BooleanField(help_text="Descartado por tornar inconsistente um histórico completo")
+    position = quantity(allow_null=True)
+    explained_quantity = quantity()
+    was_complete = serializers.BooleanField()
+    complete = serializers.BooleanField()
+    net_invested = money(allow_null=True)
+
+
+class B3ImportDivergenceSerializer(serializers.Serializer):
+    code = serializers.CharField()
+    date = serializers.DateField()
+    type = serializers.CharField()
+    b3_quantity = quantity()
+    pluggy_quantity = quantity()
+
+
+class B3ImportIgnoredSerializer(serializers.Serializer):
+    label = serializers.CharField()
+    count = serializers.IntegerField()
+
+
+class B3ImportResultSerializer(serializers.Serializer):
+    confirmed = serializers.BooleanField()
+    kind = serializers.ChoiceField(choices=("trades", "movements"))
+    imported = serializers.IntegerField()
+    start_date = serializers.DateField(allow_null=True)
+    end_date = serializers.DateField(allow_null=True)
+    institutions = serializers.ListField(child=serializers.CharField())
+    assets = B3ImportAssetSerializer(many=True)
+    divergences = B3ImportDivergenceSerializer(many=True)
+    unmatched = serializers.ListField(child=serializers.CharField())
+    ignored = B3ImportIgnoredSerializer(many=True)

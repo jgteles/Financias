@@ -96,3 +96,28 @@ export type InvestmentSummary = {
     error_message: string
   }[]
 }
+
+export type B3ImportResult = {
+  confirmed: boolean
+  kind: 'trades' | 'movements'
+  imported: number
+  start_date: string | null
+  end_date: string | null
+  institutions: string[]
+  assets: {
+    code: string
+    name: string
+    imported: number
+    covered: number
+    repeated: number
+    kept_original: boolean
+    position: string | null
+    explained_quantity: string
+    was_complete: boolean
+    complete: boolean
+    net_invested: string | null
+  }[]
+  divergences: { code: string; date: string; type: 'buy' | 'sell'; b3_quantity: string; pluggy_quantity: string }[]
+  unmatched: string[]
+  ignored: { label: string; count: number }[]
+}

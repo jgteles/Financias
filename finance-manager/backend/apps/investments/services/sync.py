@@ -12,6 +12,7 @@ from apps.banking.models import BankingConnection
 from apps.banking.services import PluggyClient, PluggyPermanentError
 
 from ..models import Investment, InvestmentSyncState, InvestmentTransaction
+from .b3_import import drop_superseded
 from .cash_flows import rebuild_connection_cash_flows
 from .classification import classify_transaction, resolve_direction
 from .snapshots import capture_portfolio_snapshot
@@ -113,7 +114,9 @@ def upsert_transaction(investment, payload):
     InvestmentTransaction.objects.update_or_create(
         investment=investment, external_id=payload["id"],
         defaults={
-            "transaction_type": classify_transaction(raw_type, payload.get("description")),
+            "transaction_type": classify_transaction(
+                raw_type, payload.get("description"), units(payload.get("quantity")),
+            ),
             "direction": resolve_direction(raw_type, payload.get("movementType")),
             "description": text(payload.get("description"), 1024),
             "trade_date": trade_date,
@@ -176,6 +179,7 @@ def sync_connection(connection, full=False):
             connection.investments.exclude(
                 external_id__in=[payload["id"] for payload in positions]
             ).update(is_reported=False)
+        drop_superseded(connection)
         rebuild_connection_cash_flows(connection)
 
         partial = bool(failed or skipped or product.get("isUpdated") is False)

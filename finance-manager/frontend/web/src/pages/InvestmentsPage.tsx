@@ -1,9 +1,10 @@
-import { BankOutlined, ReloadOutlined } from '@ant-design/icons'
+import { BankOutlined, ReloadOutlined, UploadOutlined } from '@ant-design/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Alert, Button, Card, Col, Empty, Row, Segmented, Select, Space, Spin, Statistic, Table, Tag, Typography } from 'antd'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Bar, BarChart, CartesianGrid, Cell, LabelList, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import B3ImportModal from '../components/B3ImportModal'
 import api from '../services/api'
 import type { AssetClass, Investment, InvestmentSummary, Method, Period, PortfolioSnapshot, Profitability } from '../types/investments'
 
@@ -89,6 +90,7 @@ export default function InvestmentsPage() {
   const [investmentId, setInvestmentId] = useState<number | null>(null)
   const [institution, setInstitution] = useState<string | null>(null)
   const [type, setType] = useState<string | null>(null)
+  const [importing, setImporting] = useState(false)
 
   const params = { period, ...(investmentId ? { investment_id: investmentId } : assetClass ? { asset_class: assetClass } : {}) }
   const get = <T,>(path: string, query?: object) => api.get<T>(`/investments/${path}`, { params: query }).then((response) => response.data)
@@ -156,7 +158,10 @@ export default function InvestmentsPage() {
           {data?.reference_date && ` · saldos de ${dateLabel(data.reference_date)}`}
         </Typography.Text>
       </div>
-      <Button type="primary" icon={<ReloadOutlined />} loading={sync.isPending} onClick={() => sync.mutate()}>Sincronizar</Button>
+      <Space wrap>
+        {investments.length > 0 && <Button icon={<UploadOutlined />} onClick={() => setImporting(true)}>Importar da B3</Button>}
+        <Button type="primary" icon={<ReloadOutlined />} loading={sync.isPending} onClick={() => sync.mutate()}>Sincronizar</Button>
+      </Space>
     </div>
   )
 
@@ -197,6 +202,10 @@ export default function InvestmentsPage() {
   return (
     <main className="page-container dashboard-page">
       {heading}{alerts}
+      <B3ImportModal
+        open={importing} onClose={() => setImporting(false)}
+        connections={summary.data.sync.map((item) => ({ value: item.connection, label: item.institution_name || 'Instituição' }))}
+      />
       <Space wrap className="investment-filters">
         <Segmented aria-label="Período" value={period} options={periods} onChange={(value) => setPeriod(value as Period)} />
         <Select

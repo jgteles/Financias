@@ -1,5 +1,6 @@
 from datetime import date, datetime, timedelta, timezone as tz
 from decimal import Decimal as D
+from io import StringIO
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
@@ -72,6 +73,36 @@ class ClassificationTests(TestCase):
             "AMORTIZATION": Type.AMORTIZATION, "NOVO": Type.OTHER, None: Type.OTHER,
         }.items():
             self.assertEqual(classify_transaction(raw), expected)
+
+    def test_income_sent_as_sell_without_quantity(self):
+        self.assertEqual(classify_transaction("SELL", "Rendimento"), Type.OTHER_INCOME)
+        self.assertEqual(classify_transaction("SELL", "Dividendos", D("0")), Type.DIVIDEND)
+        self.assertEqual(classify_transaction("SELL", "Rendimento", D("5")), Type.SELL)
+        self.assertEqual(classify_transaction("SELL", "Resgate com rendimentos"), Type.SELL)
+
+
+class ReclassifyCommandTests(PortfolioMixin, TestCase):
+    def test_stored_income_stops_hiding_the_invested_amount(self):
+        user, connection = self.make_user()
+        investment = self.make_investment(connection)
+        self.move(investment, Type.BUY, 60, D("1000"), D("10"), raw_data={"type": "BUY"})
+        income = self.move(
+            investment, Type.SELL, 30, D("8"), description="Rendimento", raw_data={"type": "SELL"},
+        )
+        rebuild_connection_cash_flows(connection)
+        self.assertIsNone(build_profitability(user)["net_invested"])
+
+        call_command("reclassify_transactions", "--dry-run", stdout=StringIO())
+        income.refresh_from_db()
+        self.assertEqual(income.transaction_type, Type.SELL)
+
+        for _ in range(2):  # idempotente
+            call_command("reclassify_transactions", stdout=StringIO())
+            income.refresh_from_db()
+            self.assertEqual(income.transaction_type, Type.OTHER_INCOME)
+            self.assertEqual(PortfolioCashFlow.objects.count(), 1)
+            data = build_profitability(user)
+            self.assertEqual((data["net_invested"], data["income"]["received_in_cash"]), (D("1000"), D("8")))
 
 
 class CashFlowTests(PortfolioMixin, TestCase):
