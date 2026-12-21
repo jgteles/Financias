@@ -19,7 +19,7 @@ O projeto utiliza monorepositório. O backend organiza responsabilidades em apps
 finance-manager/
 ├── backend/
 │   ├── apps/users/
-│   ├── apps/{banking,accounts,transactions,categories,budgets,analytics,ai_assistant,notifications,automations}/
+│   ├── apps/{banking,accounts,transactions,investments,categories,budgets,analytics,ai_assistant,notifications,automations}/
 │   ├── config/
 │   ├── Dockerfile
 │   ├── manage.py
@@ -77,7 +77,7 @@ docker compose exec backend python manage.py migrate
 ## Testes
 
 ```bash
-docker compose exec backend python manage.py test apps.users
+docker compose exec backend python manage.py test
 ```
 
 ## Endpoints da fase 1
@@ -96,6 +96,23 @@ docker compose exec backend python manage.py test apps.users
 | GET/DELETE | `/api/v1/banking/connections/{id}/` | Autenticado |
 | POST | `/api/v1/banking/connections/{id}/sync/` | Autenticado |
 | POST | `/api/v1/banking/webhooks/pluggy/` | Pluggy/webhook |
+| GET | `/api/v1/investments/` (`type`, `connection`) | Autenticado |
+| GET | `/api/v1/investments/summary/` | Autenticado |
+| GET | `/api/v1/investments/profitability/` (`period`, `method`, `investment_id`) | Autenticado |
+| GET | `/api/v1/investments/snapshots/` (`period`, `investment_id`) | Autenticado |
+| GET | `/api/v1/investments/{id}/` | Autenticado |
+| GET | `/api/v1/investments/{id}/transactions/` | Autenticado |
+| POST | `/api/v1/investments/sync/` (`full`) | Autenticado |
+
+## Investimentos e rentabilidade
+
+As regras de cálculo, as decisões sobre rendimentos e as limitações dos dados estão em [`backend/apps/investments/README.md`](backend/apps/investments/README.md).
+
+O serviço `celery-beat` consulta a Pluggy às 22:15 e registra os snapshots às 23:30 (America/Manaus). Para executar manualmente:
+
+```bash
+docker compose exec backend python manage.py capture_snapshots
+```
 
 ## Execução local sem Docker
 

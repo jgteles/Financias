@@ -61,6 +61,12 @@ body { margin: 0; min-width: 320px; min-height: 100vh; }
 .dashboard-panel .ant-list-item-meta-title { font-weight: 600; }
 .dashboard-panel .ant-list-item-extra { margin-inline-start: 16px; }
 .dashboard-panel .ant-list-item-extra .ant-typography { white-space: nowrap; }
+/* Investimentos */
+.investment-filters { margin-bottom: 16px; }
+.investment-select { width: 280px; max-width: 100%; }
+.table-filter { width: 170px; }
+.quality-list { margin: 0; padding-left: 18px; }
+.chart-legend-text { color: #53615b; }
 .auth-layout { min-height: 100vh; background: #f3f6f4; }
 .auth-brand-panel { min-height: 100vh; padding: 48px; color: white; background: #173f35; display: flex; flex-direction: column; justify-content: space-between; }
 .auth-brand-link { width: fit-content; color: inherit; }

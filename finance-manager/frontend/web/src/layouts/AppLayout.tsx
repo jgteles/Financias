@@ -1,4 +1,4 @@
-import { BarChartOutlined, BankOutlined, DashboardOutlined, LogoutOutlined, MenuFoldOutlined, MenuUnfoldOutlined } from '@ant-design/icons'
+import { BarChartOutlined, BankOutlined, DashboardOutlined, LineChartOutlined, LogoutOutlined, MenuFoldOutlined, MenuUnfoldOutlined } from '@ant-design/icons'
 import { Button, Layout, Menu, Space, Typography } from 'antd'
 import { useState } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
@@ -33,6 +33,7 @@ export default function AppLayout() {
             { key: '/dashboard', icon: <DashboardOutlined />, label: 'Visão geral' },
             { key: '/contas', icon: <BankOutlined />, label: 'Contas' },
             { key: '/gastos', icon: <BarChartOutlined />, label: 'Gastos' },
+            { key: '/investimentos', icon: <LineChartOutlined />, label: 'Investimentos' },
           ]}
         />
         <Button type="text" icon={<LogoutOutlined />} onClick={() => void handleLogout()} style={{ position: 'absolute', bottom: 16, left: 16, color: '#d8e9e1' }}>Sair</Button>

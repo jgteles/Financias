@@ -7,6 +7,7 @@ from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
 from apps.accounts.models import BankAccount
+from apps.investments.tasks import sync_connection_investments
 from apps.transactions.models import BankTransaction
 
 from .models import BankingConnection
@@ -160,6 +161,8 @@ def sync_banking_connection(self, connection_id):
             connection.last_transaction_created_at = latest_transaction_created_at
         connection.sync_attempt_count = 0
         connection.save(update_fields=["status", "institution_name", "consent_expires_at", "last_sync_at", "last_transaction_sync_at", "last_transaction_created_at", "initial_sync_completed", "sync_attempt_count", "metadata", "updated_at"])
+        # Task própria: uma falha em investimentos não afeta a sincronização bancária.
+        transaction.on_commit(lambda: sync_connection_investments.delay(connection.id))
 
     except PluggyTemporaryError as exc:
         connection.sync_error_code = exc.code_description or str(exc.status_code or "TEMPORARY")

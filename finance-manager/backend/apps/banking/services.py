@@ -117,6 +117,22 @@ class PluggyClient:
                 params[key] = values[-1]
         return self._request("GET", "/v2/transactions", params=params)
 
+    def _cursor_params(self, params, next_query):
+        """Acrescenta os parâmetros do cursor devolvido em ``next`` (query string pronta)."""
+        if next_query:
+            parsed = parse_qs(urlparse(next_query).query if "?" in next_query else next_query)
+            params.update({key: values[-1] for key, values in parsed.items()})
+        return params
+
+    def list_investments(self, item_id, next_query=None):
+        return self._request("GET", "/v2/investments", params=self._cursor_params({"itemId": item_id}, next_query))
+
+    def list_investment_transactions(self, investment_id, created_at_from=None, next_query=None):
+        params = {"createdAtFrom": created_at_from} if created_at_from else {}
+        return self._request(
+            "GET", f"/v2/investments/{investment_id}/transactions", params=self._cursor_params(params, next_query)
+        )
+
     def delete_item(self, item_id):
         try:
             response = requests.delete(
