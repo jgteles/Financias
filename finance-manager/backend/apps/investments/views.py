@@ -1,3 +1,5 @@
+from collections import defaultdict
+
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import status
@@ -13,7 +15,7 @@ from .serializers import (
     SyncRequestSerializer, SyncResponseSerializer,
 )
 from .services.portfolio import (
-    METHODS, build_profitability, build_summary, investment_metrics, load_portfolio, period_start, portfolio_today,
+    ASSET_CLASSES, BASE_CURRENCY, METHODS, build_profitability, build_summary, investment_metrics, load_portfolio, period_start, portfolio_today,
     visible_investments,
 )
 from .services.profitability import simple_return
@@ -41,9 +43,13 @@ class InvestmentListView(APIView):
     @extend_schema(parameters=[InvestmentListQuerySerializer], responses=InvestmentSerializer(many=True))
     def get(self, request):
         filters = validated_query(InvestmentListQuerySerializer, request)
-        investments = visible_investments(request.user).filter(**{
-            {"type": "type", "connection": "connection_id"}[name]: value for name, value in filters.items()
-        }).defer("raw_data")
+        investments = visible_investments(request.user).defer("raw_data")
+        if "type" in filters:
+            investments = investments.filter(type=filters["type"])
+        if "connection" in filters:
+            investments = investments.filter(connection_id=filters["connection"])
+        if "asset_class" in filters:
+            investments = investments.filter(type__in=ASSET_CLASSES[filters["asset_class"]])
         portfolio = load_portfolio(request.user)
         return Response([serialize_investment(item, portfolio) for item in investments])
 
@@ -79,8 +85,33 @@ class ProfitabilityView(APIView):
         investment = owned_investment(request, query["investment_id"]) if "investment_id" in query else None
         methods = (query["method"],) if "method" in query else METHODS
         return Response(ProfitabilitySerializer(
-            build_profitability(request.user, query["period"], methods, investment)
+            build_profitability(request.user, query["period"], methods, investment, query.get("asset_class"))
         ).data)
+
+
+def class_snapshots(user, asset_class, start):
+    """Soma, por dia, as posições da classe já registradas nos snapshots individuais."""
+    positions = InvestmentSnapshot.objects.filter(
+        portfolio_snapshot__user=user, investment__currency_code=BASE_CURRENCY,
+        investment__in=visible_investments(user).filter(type__in=ASSET_CLASSES[asset_class]),
+        **({"portfolio_snapshot__snapshot_date__gte": start} if start else {}),
+    ).select_related("portfolio_snapshot").order_by("portfolio_snapshot__snapshot_date")
+    days = defaultdict(list)
+    for item in positions:
+        days[item.portfolio_snapshot.snapshot_date].append(item)
+    rows = []
+    for day, items in days.items():
+        balance = sum(item.balance for item in items)
+        invested = [item.invested_amount for item in items]
+        references = [item.reference_date for item in items if item.balance]
+        total_invested = None if None in invested else sum(invested)
+        rows.append({
+            "snapshot_date": day, "reference_date": min(references) if references and all(references) else None,
+            "is_stale": None, "total_balance": balance, "invested_amount": total_invested,
+            "realized_profit": None, "unrealized_profit": None, "income_received": None,
+            "simple_return": simple_return(balance, total_invested).value,
+        })
+    return rows
 
 
 class SnapshotListView(APIView):
@@ -101,6 +132,8 @@ class SnapshotListView(APIView):
                 "realized_profit": None, "unrealized_profit": None, "income_received": None,
                 "simple_return": simple_return(item.balance, item.invested_amount).value,
             } for item in positions]
+        elif "asset_class" in query:
+            rows = class_snapshots(request.user, query["asset_class"], start)
         else:
             rows = list(PortfolioSnapshot.objects.filter(
                 user=request.user, **({"snapshot_date__gte": start} if start else {}),

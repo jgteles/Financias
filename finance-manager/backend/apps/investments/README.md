@@ -39,6 +39,13 @@ Períodos: `month` (mês corrente), `year` (ano corrente), `12m` (últimos 12 me
 - A Pluggy agrupa os proventos em `INTEREST`. A separação usa a descrição; sem palavra reconhecível, vira "outros".
 - "Pendente" só aparece se a instituição enviar movimentação com data futura.
 
+## Filtro por classe
+
+`asset_class` (`variable_income`, `fixed_income`, `funds`, `retirement`, `coe`, `other`) restringe a análise aos ativos da classe.
+Renda variável reúne os tipos `EQUITY` (ações, FIIs, BDRs, opções) e `ETF` da Pluggy.
+O perímetro passa a ser a classe: vender um CDB para comprar ações é troca interna na carteira, mas aporte em renda variável.
+No histórico por classe ou por ativo, o capital investido é o custo das posições mantidas em cada dia.
+
 ## Snapshots
 
 Um por usuário e dia de Manaus, com as posições individuais. Uma nova execução atualiza apenas o dia corrente.

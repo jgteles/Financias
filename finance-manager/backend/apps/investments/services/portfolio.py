@@ -10,7 +10,9 @@ from django.db.models import Prefetch
 from django.utils import timezone
 
 from ..models import Investment, InvestmentSnapshot, InvestmentTransaction, PortfolioCashFlow, PortfolioSnapshot
-from .cash_flows import cash_amount, is_cash_income, is_flow, is_reinvested, signed_flow
+from .cash_flows import (
+    cash_amount, derive_external_flows, is_cash_income, is_flow, is_reinvested, signed_flow,
+)
 from .classification import INCOME_TYPES
 from .profitability import (
     Movement, Position, Result, quantities_match, simple_return, time_weighted_return, xirr,
@@ -22,6 +24,15 @@ ZERO = Decimal("0")
 BASE_CURRENCY = "BRL"
 PERIODS = ("month", "year", "12m", "total")
 METHODS = ("simple", "twr", "xirr")
+# Classe de ativo -> tipos da Pluggy. ETF é negociado em bolsa e entra em renda variável.
+ASSET_CLASSES = {
+    "variable_income": ("EQUITY", "ETF"),
+    "fixed_income": ("FIXED_INCOME",),
+    "funds": ("MUTUAL_FUND",),
+    "retirement": ("SECURITY",),
+    "coe": ("COE",),
+    "other": ("OTHER", ""),
+}
 
 REASONS = {
     "no_investments": "Nenhum investimento sincronizado.",
@@ -142,6 +153,7 @@ class Portfolio:
     books: dict
     included: list  # posições com valor conhecido (ativas ou comprovadamente encerradas)
     warnings: set
+    asset_class: str | None = None
 
     @property
     def active(self):
@@ -187,11 +199,13 @@ def is_stale(investment, today):
     )
 
 
-def load_portfolio(user, investment=None, today=None):
+def load_portfolio(user, investment=None, today=None, asset_class=None):
     today = today or portfolio_today()
     queryset = visible_investments(user)
     if investment is not None:
         queryset = queryset.filter(id=investment.id)
+    elif asset_class:
+        queryset = queryset.filter(type__in=ASSET_CLASSES[asset_class])
     every = list(queryset.defer("raw_data").prefetch_related(
         Prefetch("transactions", InvestmentTransaction.objects.defer("raw_data").order_by("trade_date", "id"))
     ))
@@ -223,7 +237,9 @@ def load_portfolio(user, investment=None, today=None):
         if any((is_flow(entry) or entry.transaction_type in INCOME_TYPES) and cash_amount(entry) is None
                for entry in transactions[item.id]):
             warnings.add("missing_amount")
-    return Portfolio(today, investment is not None, items, transactions, pending, books, included, warnings)
+    return Portfolio(
+        today, investment is not None, items, transactions, pending, books, included, warnings, asset_class,
+    )
 
 
 # --------------------------------------------------------------------- rendimentos
@@ -329,6 +345,31 @@ class Inputs:
         return None if self.reason else self.opening + self.net_flow
 
 
+def external_flows(portfolio, start=None):
+    """Aportes (+) e retiradas (-) que cruzaram o perímetro analisado.
+
+    Para uma classe, a compensação é refeita só com os ativos dela: vender um CDB para comprar
+    ações é troca interna na carteira, mas é aporte do ponto de vista da renda variável.
+    """
+    if portfolio.asset_class:
+        connections = defaultdict(list)
+        for item in portfolio.included:
+            connections[item.connection_id] += portfolio.transactions[item.id]
+        rows = [
+            (entry.trade_date, flow_type, amount)
+            for entries in connections.values()
+            for entry, flow_type, amount in derive_external_flows(entries).values()
+        ]
+    else:
+        rows = PortfolioCashFlow.objects.filter(
+            investment__in=portfolio.included, occurred_at__lte=portfolio.today,
+        ).values_list("occurred_at", "flow_type", "amount")
+    return [
+        Movement(day, amount if flow_type == PortfolioCashFlow.FlowType.CONTRIBUTION else -amount)
+        for day, flow_type, amount in rows if start is None or day >= start
+    ]
+
+
 def total_inputs(portfolio):
     problem = transfers_problem(portfolio)
     if not portfolio.complete or problem:
@@ -336,12 +377,7 @@ def total_inputs(portfolio):
     if portfolio.single:
         flows = asset_flows(portfolio, portfolio.included[0])
     else:
-        flows = [
-            Movement(flow.occurred_at, flow.amount if flow.flow_type == "contribution" else -flow.amount)
-            for flow in PortfolioCashFlow.objects.filter(
-                investment__in=portfolio.included, occurred_at__lte=portfolio.today,
-            )
-        ]
+        flows = external_flows(portfolio)
     incomes = [income for item in portfolio.included for income in cash_incomes(portfolio, item)]
     if any(item.amount is None for item in flows + incomes):
         return Inputs(reason="missing_amount")
@@ -489,8 +525,8 @@ def data_quality(portfolio, warnings, complete):
     }
 
 
-def build_profitability(user, period="total", methods=METHODS, investment=None):
-    portfolio = load_portfolio(user, investment)
+def build_profitability(user, period="total", methods=METHODS, investment=None, asset_class=None):
+    portfolio = load_portfolio(user, investment, asset_class=asset_class)
     start = period_start(period, portfolio.today)
     warnings = set(portfolio.warnings)
     balance = portfolio.balance
@@ -536,16 +572,12 @@ def build_profitability(user, period="total", methods=METHODS, investment=None):
             warnings.add("xirr_short_period")
         results["xirr"] = _method(rate)
 
-    external = PortfolioCashFlow.objects.filter(investment__in=portfolio.included, occurred_at__lte=portfolio.today)
-    if start:
-        external = external.filter(occurred_at__gte=start)
-    sides = {"contribution": ZERO, "withdrawal": ZERO}
-    for flow_type, amount in external.values_list("flow_type", "amount"):
-        sides[flow_type] += amount
+    external = [flow.amount for flow in external_flows(portfolio, start)]
 
     return {
         "period": period,
         "investment_id": investment.id if investment else None,
+        "asset_class": portfolio.asset_class,
         "currency_code": investment.currency_code if investment else BASE_CURRENCY,
         "start_date": start,
         "end_date": portfolio.today,
@@ -554,8 +586,8 @@ def build_profitability(user, period="total", methods=METHODS, investment=None):
         "opening_balance": inputs.opening if start and not inputs.reason else None,
         "net_invested": net_invested,
         "net_invested_source": source,
-        "external_contributions": sides["contribution"],
-        "external_withdrawals": sides["withdrawal"],
+        "external_contributions": sum((amount for amount in external if amount > 0), ZERO),
+        "external_withdrawals": -sum((amount for amount in external if amount < 0), ZERO),
         "realized_profit": realized_profit(portfolio, start),
         "unrealized_profit": capital["unrealized"],
         "valuation_gain": valuation_gain,
