@@ -1,7 +1,7 @@
 from rest_framework import serializers
 
 from .models import Investment, InvestmentSyncState, InvestmentTransaction
-from .services.portfolio import METHODS, PERIODS
+from .services.portfolio import ASSET_CLASSES, METHODS, PERIODS
 
 
 def money(**kwargs):
@@ -53,6 +53,9 @@ class SyncStateSerializer(serializers.ModelSerializer):
 class PeriodQuerySerializer(serializers.Serializer):
     period = serializers.ChoiceField(choices=PERIODS, default="total")
     investment_id = serializers.IntegerField(required=False, min_value=1)
+    asset_class = serializers.ChoiceField(
+        choices=tuple(ASSET_CLASSES), required=False, help_text="Ignorado quando investment_id é informado",
+    )
 
 
 class ProfitabilityQuerySerializer(PeriodQuerySerializer):
@@ -61,6 +64,7 @@ class ProfitabilityQuerySerializer(PeriodQuerySerializer):
 
 class InvestmentListQuerySerializer(serializers.Serializer):
     type = serializers.CharField(required=False)
+    asset_class = serializers.ChoiceField(choices=tuple(ASSET_CLASSES), required=False)
     connection = serializers.IntegerField(required=False, min_value=1)
 
 
@@ -139,6 +143,7 @@ class MethodsSerializer(serializers.Serializer):
 class ProfitabilitySerializer(serializers.Serializer):
     period = serializers.ChoiceField(choices=PERIODS)
     investment_id = serializers.IntegerField(allow_null=True)
+    asset_class = serializers.CharField(allow_null=True)
     currency_code = serializers.CharField()
     start_date = serializers.DateField(allow_null=True)
     end_date = serializers.DateField()

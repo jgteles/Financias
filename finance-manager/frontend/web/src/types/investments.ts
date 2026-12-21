@@ -1,5 +1,7 @@
 export type Period = 'month' | 'year' | '12m' | 'total'
 
+export type AssetClass = 'variable_income' | 'fixed_income' | 'funds' | 'retirement' | 'coe' | 'other'
+
 export type Investment = {
   id: number
   connection: number

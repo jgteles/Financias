@@ -235,6 +235,58 @@ class ProfitabilityTests(PortfolioMixin, TestCase):
         self.assertEqual(data["total_profit"], D("200"))
 
 
+class AssetClassTests(PortfolioMixin, APITestCase):
+    """CDB vendido para comprar ações no mesmo dia; um ETF completa a renda variável."""
+
+    base = "/api/v1/investments/"
+
+    def setUp(self):
+        self.user, self.connection = self.make_user()
+        self.bond = self.make_investment(
+            self.connection, "cdb", type="FIXED_INCOME", quantity=D("5"), current_balance=D("600"))
+        self.stock = self.make_investment(self.connection, "stock", quantity=D("10"), current_balance=D("1100"))
+        self.etf = self.make_investment(self.connection, "etf", type="ETF", quantity=D("1"), current_balance=D("550"))
+        self.move(self.bond, Type.BUY, 30, D("1500"), D("15"))
+        self.move(self.bond, Type.SELL, 2, D("1000"), D("10"))
+        self.move(self.stock, Type.BUY, 2, D("1000"), D("10"))
+        self.move(self.etf, Type.BUY, 2, D("500"), D("1"))
+        self.move(self.stock, Type.DIVIDEND, 1, D("15"))
+        self.move(self.bond, Type.INTEREST, 1, D("7"))
+        rebuild_connection_cash_flows(self.connection)
+        self.snapshot(1, [(self.bond, D("550"), D("5")), (self.stock, D("1000"), D("10")), (self.etf, D("500"), D("1"))])
+        capture_portfolio_snapshot(self.user)
+        self.client.force_authenticate(self.user)
+
+    def test_variable_income_has_its_own_perimeter(self):
+        data = build_profitability(self.user, asset_class="variable_income")
+        self.assertEqual((data["current_balance"], data["net_invested"]), (D("1650"), D("1500")))
+        self.assertEqual((data["external_contributions"], data["external_withdrawals"]), (D("1500"), D("0")))
+        self.assertEqual(data["methods"]["simple"]["value"], D("10"))
+        self.assertEqual(data["methods"]["twr"]["value"], D("10"))
+        self.assertEqual((data["income"]["dividends"], data["income"]["interest"]), (D("15"), D("0")))
+        self.assertEqual(data["total_profit"], D("165"))
+
+    def test_classes_add_up_to_the_portfolio(self):
+        whole = build_profitability(self.user)
+        parts = [build_profitability(self.user, asset_class=name) for name in ("variable_income", "fixed_income")]
+        for key in ("current_balance", "net_invested", "total_profit", "realized_profit"):
+            self.assertEqual(sum(part[key] for part in parts), whole[key], key)
+        self.assertEqual(whole["external_contributions"], D("2000"))
+
+    def test_api_filters_by_class(self):
+        query = {"asset_class": "variable_income"}
+        self.assertEqual({item["name"] for item in self.client.get(self.base, query).data}, {"stock", "etf"})
+        snapshots = self.client.get(f"{self.base}snapshots/", query).data
+        self.assertEqual([item["total_balance"] for item in snapshots], ["1500.00", "1650.00"])
+        self.assertEqual(snapshots[-1]["simple_return"], "10.0000")
+        response = self.client.get(f"{self.base}profitability/", query)
+        self.assertEqual((response.data["asset_class"], response.data["current_balance"]), ("variable_income", "1650.00"))
+        empty = self.client.get(f"{self.base}profitability/", {"asset_class": "coe"}).data
+        self.assertEqual(empty["data_quality"]["reason"], "no_investments")
+        for path in ("", "snapshots/", "profitability/"):
+            self.assertEqual(self.client.get(self.base + path, {"asset_class": "x"}).status_code, 400)
+
+
 class SnapshotTests(PortfolioMixin, TestCase):
     def setUp(self):
         self.user, self.connection = self.make_user()

@@ -96,10 +96,10 @@ docker compose exec backend python manage.py test
 | GET/DELETE | `/api/v1/banking/connections/{id}/` | Autenticado |
 | POST | `/api/v1/banking/connections/{id}/sync/` | Autenticado |
 | POST | `/api/v1/banking/webhooks/pluggy/` | Pluggy/webhook |
-| GET | `/api/v1/investments/` (`type`, `connection`) | Autenticado |
+| GET | `/api/v1/investments/` (`type`, `asset_class`, `connection`) | Autenticado |
 | GET | `/api/v1/investments/summary/` | Autenticado |
-| GET | `/api/v1/investments/profitability/` (`period`, `method`, `investment_id`) | Autenticado |
-| GET | `/api/v1/investments/snapshots/` (`period`, `investment_id`) | Autenticado |
+| GET | `/api/v1/investments/profitability/` (`period`, `method`, `investment_id`, `asset_class`) | Autenticado |
+| GET | `/api/v1/investments/snapshots/` (`period`, `investment_id`, `asset_class`) | Autenticado |
 | GET | `/api/v1/investments/{id}/` | Autenticado |
 | GET | `/api/v1/investments/{id}/transactions/` | Autenticado |
 | POST | `/api/v1/investments/sync/` (`full`) | Autenticado |

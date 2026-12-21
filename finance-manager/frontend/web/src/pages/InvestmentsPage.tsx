@@ -5,7 +5,7 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Bar, BarChart, CartesianGrid, Cell, LabelList, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import api from '../services/api'
-import type { Investment, InvestmentSummary, Method, Period, PortfolioSnapshot, Profitability } from '../types/investments'
+import type { AssetClass, Investment, InvestmentSummary, Method, Period, PortfolioSnapshot, Profitability } from '../types/investments'
 
 const compact = new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 1 })
 const percentFormat = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -26,12 +26,22 @@ const periods: { value: Period; label: string }[] = [
 const typeLabels: Record<string, string> = {
   MUTUAL_FUND: 'Fundos',
   SECURITY: 'Previdência',
-  EQUITY: 'Renda variável',
+  EQUITY: 'Ações e FIIs',
   COE: 'COE',
   FIXED_INCOME: 'Renda fixa',
   ETF: 'ETF',
   OTHER: 'Outros',
 }
+
+// Mesmo agrupamento de ASSET_CLASSES no backend.
+const assetClasses: { value: AssetClass; label: string; types: string[] }[] = [
+  { value: 'variable_income', label: 'Renda variável', types: ['EQUITY', 'ETF'] },
+  { value: 'fixed_income', label: 'Renda fixa', types: ['FIXED_INCOME'] },
+  { value: 'funds', label: 'Fundos', types: ['MUTUAL_FUND'] },
+  { value: 'retirement', label: 'Previdência', types: ['SECURITY'] },
+  { value: 'coe', label: 'COE', types: ['COE'] },
+  { value: 'other', label: 'Outros', types: ['OTHER', ''] },
+]
 const typeLabel = (type: string) => typeLabels[type] || type || 'Outros'
 
 function money(value: string | number | null | undefined, currency = 'BRL') {
@@ -75,11 +85,12 @@ function NoData({ text }: { text: string }) {
 export default function InvestmentsPage() {
   const queryClient = useQueryClient()
   const [period, setPeriod] = useState<Period>('total')
+  const [assetClass, setAssetClass] = useState<AssetClass | null>(null)
   const [investmentId, setInvestmentId] = useState<number | null>(null)
   const [institution, setInstitution] = useState<string | null>(null)
   const [type, setType] = useState<string | null>(null)
 
-  const params = { period, ...(investmentId ? { investment_id: investmentId } : {}) }
+  const params = { period, ...(investmentId ? { investment_id: investmentId } : assetClass ? { asset_class: assetClass } : {}) }
   const get = <T,>(path: string, query?: object) => api.get<T>(`/investments/${path}`, { params: query }).then((response) => response.data)
   const list = useQuery({ queryKey: ['investments', 'list'], queryFn: () => get<Investment[]>('') })
   const summary = useQuery({
@@ -103,9 +114,11 @@ export default function InvestmentsPage() {
   })
 
   const investments = useMemo(() => list.data ?? [], [list.data])
-  const institutions = [...new Set(investments.map((item) => item.institution_name).filter(Boolean))]
-  const types = [...new Set(investments.map((item) => item.type))]
-  const rows = investments.filter((item) =>
+  const selectedClass = assetClasses.find((item) => item.value === assetClass)
+  const inClass = selectedClass ? investments.filter((item) => selectedClass.types.includes(item.type)) : investments
+  const institutions = [...new Set(inClass.map((item) => item.institution_name).filter(Boolean))]
+  const types = [...new Set(inClass.map((item) => item.type))]
+  const rows = inClass.filter((item) =>
     (!institution || item.institution_name === institution) && (!type || item.type === type))
 
   const data = profitability.data
@@ -124,6 +137,14 @@ export default function InvestmentsPage() {
     })
     return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date))
   }, [snapshots.data, data])
+
+  const changeClass = (value?: AssetClass) => {
+    setAssetClass(value ?? null)
+    // Escolhas que podem não existir na nova classe.
+    setInvestmentId(null)
+    setInstitution(null)
+    setType(null)
+  }
 
   const heading = (
     <div className="page-heading page-heading-row">
@@ -179,14 +200,25 @@ export default function InvestmentsPage() {
       <Space wrap className="investment-filters">
         <Segmented aria-label="Período" value={period} options={periods} onChange={(value) => setPeriod(value as Period)} />
         <Select
+          aria-label="Classe de ativo"
+          className="table-filter"
+          allowClear
+          placeholder="Todas as classes"
+          value={assetClass}
+          onChange={(value) => changeClass(value ?? undefined)}
+          options={assetClasses.map(({ value, label, types: classTypes }) => ({
+            value, label, disabled: !investments.some((item) => classTypes.includes(item.type)),
+          }))}
+        />
+        <Select
           aria-label="Ativo analisado"
           className="investment-select"
           showSearch={{ optionFilterProp: 'label' }}
           allowClear
-          placeholder="Carteira inteira"
+          placeholder={selectedClass ? `Tudo em ${selectedClass.label.toLowerCase()}` : 'Carteira inteira'}
           value={investmentId}
           onChange={(value) => setInvestmentId(value ?? null)}
-          options={investments.map((item) => ({ value: item.id, label: item.code ? `${item.name} (${item.code})` : item.name || 'Investimento' }))}
+          options={inClass.map((item) => ({ value: item.id, label: item.code ? `${item.name} (${item.code})` : item.name || 'Investimento' }))}
         />
       </Space>
 
