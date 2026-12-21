@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Alert, Button, Form, Input, Typography } from 'antd'
 import { useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { Controller, useForm } from 'react-hook-form'
 import { Link } from 'react-router-dom'
 import { z } from 'zod'
 
@@ -10,7 +10,7 @@ type FormData = z.infer<typeof schema>
 
 export default function ForgotPasswordPage() {
   const [sent, setSent] = useState(false)
-  const { register, handleSubmit, formState: { errors } } = useForm<FormData>({ resolver: zodResolver(schema) })
+  const { control, handleSubmit, formState: { errors } } = useForm<FormData>({ resolver: zodResolver(schema), defaultValues: { email: '' } })
 
   return (
     <div className="auth-form">
@@ -21,7 +21,7 @@ export default function ForgotPasswordPage() {
         <form onSubmit={handleSubmit(() => setSent(true))}>
           <Typography.Paragraph type="secondary">Informe o e-mail associado à sua conta.</Typography.Paragraph>
           <Form.Item label="E-mail" validateStatus={errors.email ? 'error' : undefined} help={errors.email?.message}>
-            <Input {...register('email')} type="email" size="large" autoComplete="email" />
+            <Controller control={control} name="email" render={({ field }) => <Input {...field} type="email" size="large" autoComplete="email" />} />
           </Form.Item>
           <Button type="primary" htmlType="submit" size="large" block>Enviar instruções</Button>
         </form>
