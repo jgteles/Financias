@@ -9,6 +9,7 @@ import ForgotPasswordPage from './pages/ForgotPasswordPage'
 import DashboardPage from './pages/DashboardPage'
 import BankingPage from './pages/BankingPage'
 import SpendingPage from './pages/SpendingPage'
+import InvestmentsPage from './pages/InvestmentsPage'
 
 export default function App() {
   return (
@@ -25,6 +26,7 @@ export default function App() {
               <Route path="/dashboard" element={<DashboardPage />} />
               <Route path="/contas" element={<BankingPage />} />
               <Route path="/gastos" element={<SpendingPage />} />
+              <Route path="/investimentos" element={<InvestmentsPage />} />
             </Route>
           </Route>
           <Route path="*" element={<Navigate to="/dashboard" replace />} />

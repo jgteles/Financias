@@ -4,6 +4,7 @@ from pathlib import Path
 
 import dj_database_url
 import environ
+from celery.schedules import crontab
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 env = environ.Env(DEBUG=(bool, False))
@@ -30,6 +31,7 @@ INSTALLED_APPS = [
     "apps.banking.apps.BankingConfig",
     "apps.accounts.apps.AccountsConfig",
     "apps.transactions.apps.TransactionsConfig",
+    "apps.investments.apps.InvestmentsConfig",
 ]
 
 MIDDLEWARE = [
@@ -109,7 +111,22 @@ SPECTACULAR_SETTINGS = {
 CELERY_BROKER_URL = env("REDIS_URL", default="redis://localhost:6379/0")
 CELERY_RESULT_BACKEND = env("REDIS_URL", default="redis://localhost:6379/0")
 CELERY_TASK_ALWAYS_EAGER = False
-CELERY_TIMEZONE = TIME_ZONE
+# Dia de referência dos snapshots e fuso do agendador. TIME_ZONE (exibição) não muda.
+INVESTMENTS_TIME_ZONE = env("INVESTMENTS_TIME_ZONE", default="America/Manaus")
+# Dias corridos até um saldo ser considerado defasado (cobre fim de semana com feriado).
+INVESTMENTS_STALE_AFTER_DAYS = env.int("INVESTMENTS_STALE_AFTER_DAYS", default=4)
+
+CELERY_TIMEZONE = INVESTMENTS_TIME_ZONE
+CELERY_BEAT_SCHEDULE = {
+    "sync-investments-daily": {
+        "task": "apps.investments.tasks.sync_all_investments",
+        "schedule": crontab(hour=22, minute=15),
+    },
+    "capture-portfolio-snapshots-daily": {
+        "task": "apps.investments.tasks.capture_daily_snapshots",
+        "schedule": crontab(hour=23, minute=30),
+    },
+}
 
 PLUGGY_API_URL = env("PLUGGY_API_URL", default="https://api.pluggy.ai")
 PLUGGY_CLIENT_ID = env("PLUGGY_CLIENT_ID", default="")

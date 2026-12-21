@@ -75,6 +75,26 @@ services:
     command: sh -c "celery -A config.celery worker --loglevel=info"
     restart: unless-stopped
 
+  celery-beat:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    env_file:
+      - .env
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.development
+    volumes:
+      - ./backend:/app
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      backend:
+        condition: service_healthy
+    command: sh -c "celery -A config.celery beat --loglevel=info --schedule=/tmp/celerybeat-schedule"
+    restart: unless-stopped
+
   frontend:
     build:
       context: ./frontend/web
