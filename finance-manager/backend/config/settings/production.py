@@ -11,8 +11,6 @@ SECURE_SSL_REDIRECT = env.bool("SECURE_SSL_REDIRECT", default=True)
 SESSION_COOKIE_SECURE = True
 CSRF_COOKIE_SECURE = True
 
-# Cadastro fechado: só os e-mails listados criam conta.
-SIGNUP_ALLOWED_EMAILS = [email.lower() for email in env.list("SIGNUP_ALLOWED_EMAILS", default=[])]
 PLUGGY_WEBHOOK_REQUIRE_SIGNATURE = True
 
 # As tentativas ficam no banco porque cada instância tem a própria memória.

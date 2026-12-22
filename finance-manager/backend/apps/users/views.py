@@ -1,9 +1,8 @@
 import math
 
-from django.conf import settings
 from django.contrib.auth import get_user_model
 from rest_framework import permissions, status
-from rest_framework.exceptions import PermissionDenied, Throttled
+from rest_framework.exceptions import Throttled
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
@@ -36,9 +35,6 @@ class RegisterView(PublicAuthView):
 
     @extend_schema(request=RegisterSerializer, responses={201: AuthResponseSerializer})
     def post(self, request):
-        allowed = settings.SIGNUP_ALLOWED_EMAILS
-        if allowed is not None and str(request.data.get("email", "")).strip().lower() not in allowed:
-            raise PermissionDenied("O cadastro é só para convidados. Peça acesso ao responsável pelo app.")
         serializer = RegisterSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         user = serializer.save()

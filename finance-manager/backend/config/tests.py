@@ -107,19 +107,6 @@ class PublicAccessTests(APITestCase):
         cache.clear()
         self.addCleanup(cache.clear)
 
-    def register(self, email):
-        return self.client.post("/api/v1/auth/register/", {
-            "email": email, "username": email.split("@")[0], "password": "OutraSenhaSegura123!",
-        }, format="json")
-
-    @override_settings(SIGNUP_ALLOWED_EMAILS=["convidada@example.com"])
-    def test_only_invited_emails_can_register(self):
-        response = self.register("estranho@example.com")
-        self.assertEqual(response.status_code, 403)
-        self.assertIn("convidados", response.data["error"]["message"])
-        self.assertFalse(User.objects.filter(email="estranho@example.com").exists())
-        self.assertEqual(self.register("Convidada@example.com").status_code, 201)
-
     def login(self, email, ip="10.0.0.1"):
         return self.client.post(
             "/api/v1/auth/login/", {"email": email, "password": "errada"}, format="json", REMOTE_ADDR=ip,

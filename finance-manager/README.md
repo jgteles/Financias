@@ -172,7 +172,6 @@ As tarefas continuam com `@shared_task` e `.delay()`; `JOB_BACKEND` escolhe para
    | `SECRET_KEY` | texto aleatório novo, com 50 caracteres ou mais |
    | `CRON_SECRET` | outro texto aleatório, só letras e números |
    | `PLUGGY_CLIENT_ID`, `PLUGGY_CLIENT_KEY`, `PLUGGY_ENVIRONMENT` | os mesmos do `.env` |
-   | `SIGNUP_ALLOWED_EMAILS` | e-mails que podem criar conta, separados por vírgula |
    | `PLUGGY_WEBHOOK_SECRET` | opcional; sem ele, os avisos da Pluggy são recusados |
 
 3. Faça o deploy. O build de produção aplica as migrations; as prévias não tocam no banco.
@@ -190,7 +189,7 @@ powershell -ExecutionPolicy Bypass -File infrastructure\supabase\backup.ps1
 
 ### Segurança em produção
 
-- Cadastro só para os e-mails de `SIGNUP_ALLOWED_EMAILS`. Não há confirmação por e-mail, então retire o endereço da lista depois que a pessoa criar a conta.
+- Cadastro aberto: qualquer pessoa com o endereço do app pode criar conta, sem confirmação por e-mail. Cada conta vê só os próprios dados.
 - Até 10 tentativas de acesso por hora para cada e-mail e 20 para cada endereço de rede.
 - Sem `SECRET_KEY` forte o app não inicia, e a documentação da API fica fechada.
 

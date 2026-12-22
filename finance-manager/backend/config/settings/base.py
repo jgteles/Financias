@@ -112,8 +112,6 @@ SPECTACULAR_SETTINGS = {
 # "celery" no Docker; "vercel" usa a Vercel Queues (config/jobs.py).
 JOB_BACKEND = "celery"
 CRON_SECRET = ""
-# None deixa o cadastro aberto; uma lista aceita só esses e-mails.
-SIGNUP_ALLOWED_EMAILS = None
 
 CELERY_BROKER_URL = env("REDIS_URL", default="redis://localhost:6379/0")
 CELERY_RESULT_BACKEND = env("REDIS_URL", default="redis://localhost:6379/0")
