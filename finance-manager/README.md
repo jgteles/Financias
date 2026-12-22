@@ -93,9 +93,12 @@ docker compose exec backend python manage.py test
 | POST | `/api/v1/banking/connect-token/` | Autenticado |
 | GET | `/api/v1/banking/connections/` | Autenticado |
 | POST | `/api/v1/banking/connections/complete/` | Autenticado |
-| GET/DELETE | `/api/v1/banking/connections/{id}/` | Autenticado |
+| GET/DELETE | `/api/v1/banking/connections/{id}/` (DELETE apaga a conta e seus dados) | Autenticado |
+| POST | `/api/v1/banking/connections/{id}/disconnect/` (mantém os dados) | Autenticado |
 | POST | `/api/v1/banking/connections/{id}/sync/` | Autenticado |
 | POST | `/api/v1/banking/webhooks/pluggy/` | Pluggy/webhook |
+| GET | `/api/v1/transactions/` (`account`, `start`, `end`; sem `start`, só as 500 mais recentes; `is_internal_transfer` marca transferências entre duas contas cadastradas, que ficam fora dos totais) | Autenticado |
+| PATCH | `/api/v1/transactions/{id}/` (`custom_category`; vazio volta para a categoria do banco) | Autenticado |
 | GET | `/api/v1/investments/` (`type`, `asset_class`, `connection`) | Autenticado |
 | GET | `/api/v1/investments/summary/` | Autenticado |
 | GET | `/api/v1/investments/profitability/` (`period`, `method`, `investment_id`, `asset_class`) | Autenticado |
@@ -114,6 +117,18 @@ O serviço `celery-beat` consulta a Pluggy às 22:15 e registra os snapshots às
 ```bash
 docker compose exec backend python manage.py capture_snapshots
 ```
+
+## Usar como aplicativo no iPhone
+
+O site é instalável (PWA): ícone próprio e tela cheia, sem loja. O Vite repassa `/api` ao backend, então site e API saem pelo mesmo endereço.
+
+Para usar fora de casa, o acesso é pelo Tailscale, uma rede privada entre os seus aparelhos. O computador precisa estar ligado, sem suspender e com o Docker rodando.
+
+1. Instale o Tailscale no computador e no iPhone, com a mesma conta.
+2. No computador, em um terminal de administrador, rode `tailscale serve --bg 5173`. O comando mostra o endereço `https://<computador>.<rede>.ts.net`.
+3. No iPhone, com o Tailscale ligado, abra esse endereço no Safari e use Compartilhar > Adicionar à Tela de Início.
+
+Não use `tailscale funnel`: ele publica o endereço na internet aberta, e este ambiente é de desenvolvimento.
 
 ## Execução local sem Docker
 

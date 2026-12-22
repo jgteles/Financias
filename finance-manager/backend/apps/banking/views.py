@@ -73,16 +73,34 @@ class BankingConnectionDetailView(APIView):
 
     @extend_schema(responses={204: None})
     def delete(self, request, connection_id):
+        """Remove a conta e apaga os dados importados por ela. Para só encerrar o acesso, use ``disconnect/``."""
         connection = self.get_connection(request, connection_id)
         if not connection:
             return Response({"detail": "Conexão não encontrada."}, status=status.HTTP_404_NOT_FOUND)
-        try:
-            PluggyClient().delete_item(connection.item_id)
-        except PluggyError as exc:
-            return Response({"detail": str(exc)}, status=status.HTTP_502_BAD_GATEWAY)
-        connection.status = BankingConnection.Status.DISCONNECTED
-        connection.save(update_fields=["status", "updated_at"])
+        if connection.status != BankingConnection.Status.DISCONNECTED:
+            try:
+                PluggyClient().delete_item(connection.item_id)
+            except PluggyError as exc:
+                return Response({"detail": str(exc)}, status=status.HTTP_502_BAD_GATEWAY)
+        connection.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class DisconnectConnectionView(APIView):
+    @extend_schema(request=None, responses=BankingConnectionSerializer)
+    def post(self, request, connection_id):
+        """Encerra o acesso na Pluggy. A conta continua na lista e os dados importados são mantidos."""
+        connection = BankingConnection.objects.filter(id=connection_id, user=request.user).first()
+        if not connection:
+            return Response({"detail": "Conexão não encontrada."}, status=status.HTTP_404_NOT_FOUND)
+        if connection.status != BankingConnection.Status.DISCONNECTED:
+            try:
+                PluggyClient().delete_item(connection.item_id)
+            except PluggyError as exc:
+                return Response({"detail": str(exc)}, status=status.HTTP_502_BAD_GATEWAY)
+            connection.status = BankingConnection.Status.DISCONNECTED
+            connection.save(update_fields=["status", "updated_at"])
+        return Response(BankingConnectionSerializer(connection).data)
 
 
 class SyncConnectionView(APIView):
@@ -91,6 +109,11 @@ class SyncConnectionView(APIView):
         connection = BankingConnection.objects.filter(id=connection_id, user=request.user).first()
         if not connection:
             return Response({"detail": "Conexão não encontrada."}, status=status.HTTP_404_NOT_FOUND)
+        if connection.status == BankingConnection.Status.DISCONNECTED:
+            return Response(
+                {"detail": "Esta conta está desconectada. Conecte-a novamente para sincronizar."},
+                status=status.HTTP_409_CONFLICT,
+            )
         connection.status = BankingConnection.Status.UPDATING
         connection.save(update_fields=["status", "updated_at"])
         sync_banking_connection.delay(connection.id)

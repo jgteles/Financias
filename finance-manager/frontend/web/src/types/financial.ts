@@ -28,6 +28,9 @@ export type BankTransaction = {
   date: string
   category: string
   category_id: string
+  custom_category: string
+  /** As duas contas estão cadastradas no site: não conta como gasto nem como entrada. */
+  is_internal_transfer: boolean
   status: 'PENDING' | 'POSTED'
   type: 'DEBIT' | 'CREDIT'
 }

@@ -27,6 +27,8 @@ class BankTransaction(models.Model):
     date = models.DateTimeField()
     category = models.CharField(max_length=255, blank=True, default="")
     category_id = models.CharField(max_length=64, blank=True, default="")
+    # Categoria escolhida pelo usuário. A sincronização só grava `category`, então nunca a desfaz.
+    custom_category = models.CharField(max_length=60, blank=True, default="", db_default="")
     status = models.CharField(max_length=16, choices=Status.choices, default=Status.POSTED)
     type = models.CharField(max_length=16, choices=MovementType.choices)
     operation_type = models.CharField(max_length=128, blank=True, default="")

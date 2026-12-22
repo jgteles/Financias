@@ -10,8 +10,23 @@ function redirectToLogin() {
   window.location.assign('/login')
 }
 
+// O servidor troca o token de renovação a cada uso e invalida o anterior: é preciso guardar
+// o novo e fazer uma única renovação por vez, senão a sessão cai.
+let refreshing: Promise<string> | null = null
+
+function refreshSession(refresh: string) {
+  refreshing ??= api.post<{ access: string; refresh?: string }>('/auth/refresh/', { refresh })
+    .then(({ data }) => {
+      localStorage.setItem('accessToken', data.access)
+      if (data.refresh) localStorage.setItem('refreshToken', data.refresh)
+      return data.access
+    })
+    .finally(() => { refreshing = null })
+  return refreshing
+}
+
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || 'http://localhost:8001/api/v1',
+  baseURL: import.meta.env.VITE_API_URL || '/api/v1',
   headers: { 'Content-Type': 'application/json' },
 })
 
@@ -35,9 +50,7 @@ api.interceptors.response.use(
       const refresh = localStorage.getItem('refreshToken')
       if (refresh) {
         try {
-          const response = await api.post('/auth/refresh/', { refresh })
-          localStorage.setItem('accessToken', response.data.access)
-          request.headers.Authorization = `Bearer ${response.data.access}`
+          request.headers.Authorization = `Bearer ${await refreshSession(refresh)}`
           return api(request)
         } catch {
           redirectToLogin()

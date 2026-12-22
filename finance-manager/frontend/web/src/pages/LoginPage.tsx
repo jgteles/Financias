@@ -27,12 +27,12 @@ export default function LoginPage() {
     <form onSubmit={handleSubmit(submit)} className="auth-form">
       <Typography.Title level={2}>Acesse sua conta</Typography.Title>
       <Typography.Paragraph type="secondary">Use o e-mail cadastrado para continuar.</Typography.Paragraph>
-      {error && <Alert className="auth-alert" type="error" showIcon message={error} />}
-      <Form.Item label="E-mail" validateStatus={errors.email ? 'error' : undefined} help={errors.email?.message}>
-        <Controller control={control} name="email" render={({ field }) => <Input {...field} type="email" size="large" autoComplete="email" />} />
+      {error && <Alert className="auth-alert" type="error" showIcon title={error} />}
+      <Form.Item layout="vertical" colon={false} htmlFor="email" label="E-mail" validateStatus={errors.email ? 'error' : undefined} help={errors.email?.message}>
+        <Controller control={control} name="email" render={({ field }) => <Input {...field} id="email" type="email" size="large" autoComplete="email" />} />
       </Form.Item>
-      <Form.Item label="Senha" validateStatus={errors.password ? 'error' : undefined} help={errors.password?.message}>
-        <Controller control={control} name="password" render={({ field }) => <Input.Password {...field} size="large" autoComplete="current-password" />} />
+      <Form.Item layout="vertical" colon={false} htmlFor="password" label="Senha" validateStatus={errors.password ? 'error' : undefined} help={errors.password?.message}>
+        <Controller control={control} name="password" render={({ field }) => <Input.Password {...field} id="password" size="large" autoComplete="current-password" />} />
       </Form.Item>
       <div className="auth-forgot-link"><Link to="/recuperar-senha">Esqueci minha senha</Link></div>
       <Button type="primary" htmlType="submit" size="large" block loading={isSubmitting}>Entrar</Button>

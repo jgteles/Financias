@@ -1,4 +1,4 @@
-import { BankOutlined, DeleteOutlined, LinkOutlined, ReloadOutlined } from '@ant-design/icons'
+import { BankOutlined, DeleteOutlined, DisconnectOutlined, LinkOutlined, ReloadOutlined } from '@ant-design/icons'
 import { Alert, Button, Card, Col, Empty, Modal, Row, Space, Spin, Tag, Typography } from 'antd'
 import { useEffect, useState } from 'react'
 import { PluggyConnect } from 'react-pluggy-connect'
@@ -29,6 +29,7 @@ export default function BankingPage() {
   const [loading, setLoading] = useState(true)
   const [actionLoading, setActionLoading] = useState(false)
   const [message, setMessage] = useState('')
+  const [modal, modalHolder] = Modal.useModal()
 
   const loadConnections = async () => {
     setLoading(true)
@@ -74,36 +75,52 @@ export default function BankingPage() {
     }
   }
 
-  const disconnect = async (connection: BankingConnection) => {
+  const runAction = async (action: () => Promise<unknown>, success: string, failure: string) => {
     setActionLoading(true)
     setMessage('')
     try {
-      await api.delete(`/banking/connections/${connection.id}/`)
-      setConnections((current) => current.filter((item) => item.id !== connection.id))
-      setMessage('Conta desconectada.')
+      await action()
+      setMessage(success)
+      await loadConnections()
     } catch {
-      setMessage('Não foi possível desconectar a conta.')
+      setMessage(failure)
     } finally {
       setActionLoading(false)
     }
   }
 
   const confirmDisconnect = (connection: BankingConnection) => {
-    Modal.confirm({
-      title: 'Desconectar conta bancária?',
-      content: `A conexão com ${connection.institution_name || 'esta instituição'} será removida.`,
+    void modal.confirm({
+      title: 'Desconectar conta?',
+      content: `O acesso a ${connection.institution_name || 'esta instituição'} será encerrado e ela não será mais sincronizada. A conta continua nesta lista e os dados já importados ficam guardados, mas saem dos seus totais. Para voltar a sincronizar, será preciso conectar a conta de novo.`,
       okText: 'Desconectar',
       cancelText: 'Cancelar',
+      onOk: () => runAction(
+        () => api.post(`/banking/connections/${connection.id}/disconnect/`),
+        'Conta desconectada.', 'Não foi possível desconectar a conta.',
+      ),
+    })
+  }
+
+  const confirmRemove = (connection: BankingConnection) => {
+    void modal.confirm({
+      title: 'Remover conta?',
+      content: `${connection.institution_name || 'Esta instituição'} sairá desta lista, e as transações, os investimentos e os extratos da B3 importados nela serão apagados. Isso não pode ser desfeito.`,
+      okText: 'Remover e apagar dados',
+      cancelText: 'Cancelar',
       okButtonProps: { danger: true },
-      onOk: () => disconnect(connection),
+      onOk: () => runAction(
+        () => api.delete(`/banking/connections/${connection.id}/`),
+        'Conta removida.', 'Não foi possível remover a conta.',
+      ),
     })
   }
 
   return (
     <main className="page-container">
+      {modalHolder}
       <div className="page-heading page-heading-row">
         <div>
-          <Typography.Text type="secondary">Integração bancária</Typography.Text>
           <Typography.Title level={2}>Contas conectadas</Typography.Title>
         </div>
         <Button
@@ -116,10 +133,10 @@ export default function BankingPage() {
         </Button>
       </div>
 
-      {message && <Alert className="page-alert" type="info" showIcon closable message={message} onClose={() => setMessage('')} />}
+      {message && <Alert className="page-alert" type="info" showIcon closable={{ onClose: () => setMessage('') }} title={message} />}
 
       {loading ? (
-        <div className="page-loading"><Spin size="large" tip="Carregando contas..." /></div>
+        <div className="page-loading"><Spin size="large" description="Carregando contas…"><div /></Spin></div>
       ) : connections.length === 0 ? (
         <Card><Empty description="Nenhuma conta conectada"><Typography.Paragraph type="secondary">Use o ambiente sandbox da Pluggy para testar a conexão. Nenhum dado bancário real é importado nesta etapa.</Typography.Paragraph></Empty></Card>
       ) : (
@@ -127,19 +144,24 @@ export default function BankingPage() {
           {connections.map((connection) => (
             <Col key={connection.id} xs={24} md={12}>
               <Card>
-                <Space align="start" size="middle">
-                  <BankOutlined className="bank-account-icon" />
+                <div className="bank-account">
+                  <span className="bank-account-icon"><BankOutlined /></span>
                   <div>
                     <Typography.Title level={5}>{connection.institution_name || 'Instituição'}</Typography.Title>
                     <Tag color={statusColors[connection.status]}>{statusLabels[connection.status]}</Tag>
                   </div>
-                </Space>
+                </div>
                 <Typography.Paragraph className="bank-sync-time" type="secondary">
                   Última sincronização: {connection.last_sync_at ? new Date(connection.last_sync_at).toLocaleString('pt-BR') : 'Ainda não realizada'}
                 </Typography.Paragraph>
-                <Space className="bank-actions">
-                  <Button icon={<ReloadOutlined />} onClick={() => void syncConnection(connection)} loading={actionLoading}>Sincronizar</Button>
-                  <Button aria-label="Desconectar conta" title="Desconectar conta" danger icon={<DeleteOutlined />} onClick={() => confirmDisconnect(connection)} disabled={actionLoading} />
+                <Space wrap>
+                  {connection.status !== 'disconnected' && (
+                    <>
+                      <Button icon={<ReloadOutlined />} onClick={() => void syncConnection(connection)} loading={actionLoading}>Sincronizar</Button>
+                      <Button icon={<DisconnectOutlined />} onClick={() => confirmDisconnect(connection)} disabled={actionLoading}>Desconectar</Button>
+                    </>
+                  )}
+                  <Button danger icon={<DeleteOutlined />} onClick={() => confirmRemove(connection)} disabled={actionLoading}>Remover</Button>
                 </Space>
               </Card>
             </Col>
@@ -152,7 +174,7 @@ export default function BankingPage() {
           connectToken={connectToken}
           includeSandbox
           language="pt"
-          theme="light"
+          theme="dark"
           onSuccess={async (data) => {
             try {
               await api.post('/banking/connections/complete/', {

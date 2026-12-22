@@ -1,20 +1,21 @@
 import { BankOutlined, ReloadOutlined, UploadOutlined } from '@ant-design/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, Button, Card, Col, Empty, Row, Segmented, Select, Space, Spin, Statistic, Table, Tag, Typography } from 'antd'
+import { Alert, Button, Card, Col, Empty, Row, Segmented, Select, Space, Spin, Table, Tag, Typography } from 'antd'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Bar, BarChart, CartesianGrid, Cell, LabelList, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import B3ImportModal from '../components/B3ImportModal'
 import api from '../services/api'
+import { chart, palette } from '../theme'
 import type { AssetClass, Investment, InvestmentSummary, Method, Period, PortfolioSnapshot, Profitability } from '../types/investments'
 
 const compact = new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 1 })
 const percentFormat = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const quantityFormat = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 6 })
 
-// Verde da marca e azul: par validado para daltonismo e contraste sobre branco.
-const PRIMARY = '#27805b'
-const SECONDARY = '#3f78c9'
+// Laranja e verde-limão: par validado para daltonismo e contraste no fundo escuro.
+const PRIMARY = palette.orange
+const SECONDARY = palette.lime
 const UNAVAILABLE = 'Indisponível'
 
 const periods: { value: Period; label: string }[] = [
@@ -58,15 +59,15 @@ const shortDate = (value: string) => value.split('-').reverse().slice(0, 2).join
 const tone = (value: string | null | undefined) =>
   value === null || value === undefined || Number(value) === 0 ? undefined : Number(value) > 0 ? 'success' : 'danger'
 
-const tooltipStyle = { borderRadius: 4, borderColor: '#dce4df', fontFamily: 'Manrope, sans-serif' }
-const tick = { fill: '#53615b', fontSize: 11 }
+const { tooltip: tooltipStyle, tick } = chart
 
-function Metric({ title, value, note }: { title: string; value: string; note: string }) {
+function Metric({ title, value, note, main }: { title: string; value: string; note: string; main?: boolean }) {
   return (
-    <Card className="dashboard-metric">
-      <Statistic title={title} value={value} />
-      <Typography.Text type="secondary">{note}</Typography.Text>
-    </Card>
+    <div className={main ? 'is-main' : undefined}>
+      <dt>{title}</dt>
+      <dd className="metric-value">{value}</dd>
+      <dd className="metric-note">{note}</dd>
+    </div>
   )
 }
 
@@ -151,7 +152,6 @@ export default function InvestmentsPage() {
   const heading = (
     <div className="page-heading page-heading-row">
       <div>
-        <Typography.Text type="secondary">Carteira</Typography.Text>
         <Typography.Title level={2}>Investimentos</Typography.Title>
         <Typography.Text type="secondary">
           Última sincronização: {lastSync ? new Date(lastSync).toLocaleString('pt-BR') : 'ainda não realizada'}
@@ -178,14 +178,14 @@ export default function InvestmentsPage() {
   )
 
   if (list.isPending || summary.isPending) {
-    return <main className="page-container dashboard-page">{heading}<div className="page-loading"><Spin size="large" description="Carregando investimentos..."><div /></Spin></div></main>
+    return <main className="page-container">{heading}<div className="page-loading"><Spin size="large" description="Carregando investimentos…"><div /></Spin></div></main>
   }
   if (list.isError || summary.isError) {
-    return <main className="page-container dashboard-page">{heading}<Alert type="error" showIcon title="Não foi possível carregar seus investimentos." /></main>
+    return <main className="page-container">{heading}<Alert type="error" showIcon title="Não foi possível carregar seus investimentos." /></main>
   }
   if (!investments.length) {
     return (
-      <main className="page-container dashboard-page">
+      <main className="page-container">
         {heading}{alerts}
         <Card><div className="empty-state"><Empty description="Nenhum investimento sincronizado" /><Typography.Paragraph type="secondary">Conecte uma instituição com investimentos ou sincronize uma conta já conectada.</Typography.Paragraph><Link to="/contas"><Button icon={<BankOutlined />}>Gerenciar contas</Button></Link></div></Card>
       </main>
@@ -200,7 +200,7 @@ export default function InvestmentsPage() {
   const allocation = summary.data.allocation.map((item) => ({ name: typeLabel(item.type), value: Number(item.balance), share: `${percentFormat.format(Number(item.percentage))}%` }))
 
   return (
-    <main className="page-container dashboard-page">
+    <main className="page-container">
       {heading}{alerts}
       <B3ImportModal
         open={importing} onClose={() => setImporting(false)}
@@ -245,23 +245,23 @@ export default function InvestmentsPage() {
               description={<ul className="quality-list">{data.data_quality.warnings.map((item) => <li key={item.code}>{item.message}</li>)}</ul>}
             />
           )}
-          <Row gutter={[16, 16]} className="dashboard-metrics">
-            <Col xs={24} sm={12} xl={6}><Metric title="Rentabilidade simples" value={percent(data.methods.simple.value)} note={data.methods.simple.available ? `Com rendimentos em dinheiro: ${percent(data.methods.simple.value_with_income)}` : data.methods.simple.message || UNAVAILABLE} /></Col>
-            <Col xs={24} sm={12} xl={6}><Metric title="Patrimônio atual" value={cash(data.current_balance)} note={`Capital líquido: ${cash(data.net_invested)}`} /></Col>
-            <Col xs={24} sm={12} xl={6}><Metric title="TWR" value={percent(data.methods.twr.value)} note={methodNote(data.methods.twr, 'Desconta o efeito de aportes')} /></Col>
-            <Col xs={24} sm={12} xl={6}><Metric title="XIRR (ao ano)" value={percent(data.methods.xirr.value)} note={methodNote(data.methods.xirr, 'Ponderada pelo dinheiro')} /></Col>
-            <Col xs={24} sm={12} xl={6}><Metric title="Lucro total" value={cash(data.total_profit)} note="Valorização mais rendimentos no período" /></Col>
-            <Col xs={24} sm={12} xl={6}><Metric title="Rendimentos recebidos" value={cash(data.income.total)} note={`Em dinheiro ${cash(data.income.received_in_cash)} · reinvestidos ${cash(data.income.reinvested)}`} /></Col>
-            <Col xs={24} sm={12} xl={6}><Metric title="Lucro realizado" value={cash(data.realized_profit)} note="Vendas menos custo médio no período" /></Col>
-            <Col xs={24} sm={12} xl={6}><Metric title="Ganho não realizado" value={cash(data.unrealized_profit)} note="Posição atual, desde a compra" /></Col>
-          </Row>
+          <dl className="metric-grid">
+            <Metric main title="Patrimônio atual" value={cash(data.current_balance)} note={`Capital líquido: ${cash(data.net_invested)}`} />
+            <Metric title="Rentabilidade simples" value={percent(data.methods.simple.value)} note={data.methods.simple.available ? `Com rendimentos em dinheiro: ${percent(data.methods.simple.value_with_income)}` : data.methods.simple.message || UNAVAILABLE} />
+            <Metric title="Lucro total" value={cash(data.total_profit)} note="Valorização mais rendimentos no período" />
+            <Metric title="Rendimentos recebidos" value={cash(data.income.total)} note={`Em dinheiro ${cash(data.income.received_in_cash)} · reinvestidos ${cash(data.income.reinvested)}`} />
+            <Metric title="TWR" value={percent(data.methods.twr.value)} note={methodNote(data.methods.twr, 'Desconta o efeito de aportes')} />
+            <Metric title="XIRR (ao ano)" value={percent(data.methods.xirr.value)} note={methodNote(data.methods.xirr, 'Ponderada pelo dinheiro')} />
+            <Metric title="Lucro realizado" value={cash(data.realized_profit)} note="Vendas menos custo médio no período" />
+            <Metric title="Ganho não realizado" value={cash(data.unrealized_profit)} note="Posição atual, desde a compra" />
+          </dl>
 
           <Row gutter={[16, 16]} className="finance-chart-row">
             <Col xs={24} lg={12}>
               <Card className="finance-panel" title={<PanelTitle title="Evolução do patrimônio" subtitle="Snapshots diários" />}>
                 {equity.length ? <div className="cash-flow-chart"><ResponsiveContainer width="100%" height="100%">
                   <LineChart data={equity} margin={{ top: 10, right: 12, left: 0, bottom: 0 }}>
-                    <CartesianGrid vertical={false} stroke="#e8ece9" />
+                    <CartesianGrid vertical={false} stroke={chart.grid} />
                     <XAxis dataKey="date" tickFormatter={shortDate} axisLine={false} tickLine={false} tick={tick} minTickGap={32} dy={8} />
                     <YAxis domain={['auto', 'auto']} axisLine={false} tickLine={false} tick={tick} tickFormatter={(value: number) => compact.format(value)} width={56} />
                     <Tooltip labelFormatter={(value) => dateLabel(String(value))} formatter={(value) => cash(Number(value))} contentStyle={tooltipStyle} />
@@ -276,8 +276,8 @@ export default function InvestmentsPage() {
               <Card className="finance-panel" title={<PanelTitle title="Rentabilidade ao longo do tempo" subtitle="Simples: desde o início · TWR: acumulado no período" />}>
                 {returns.length ? <div className="cash-flow-chart"><ResponsiveContainer width="100%" height="100%">
                   <LineChart data={returns} margin={{ top: 10, right: 12, left: 0, bottom: 0 }}>
-                    <CartesianGrid vertical={false} stroke="#e8ece9" />
-                    <ReferenceLine y={0} stroke="#a9b5af" />
+                    <CartesianGrid vertical={false} stroke={chart.grid} />
+                    <ReferenceLine y={0} stroke={chart.axis} />
                     <XAxis dataKey="date" tickFormatter={shortDate} axisLine={false} tickLine={false} tick={tick} minTickGap={32} dy={8} />
                     <YAxis axisLine={false} tickLine={false} tick={tick} tickFormatter={(value: number) => `${compact.format(value)}%`} width={56} />
                     <Tooltip labelFormatter={(value) => dateLabel(String(value))} formatter={(value) => percent(Number(value))} contentStyle={tooltipStyle} />
@@ -294,8 +294,8 @@ export default function InvestmentsPage() {
                   <BarChart data={allocation} layout="vertical" margin={{ top: 0, right: 64, left: 0, bottom: 0 }}>
                     <XAxis type="number" hide />
                     <YAxis type="category" dataKey="name" axisLine={false} tickLine={false} tick={tick} width={110} />
-                    <Tooltip cursor={{ fill: '#f3f6f4' }} formatter={(value) => money(Number(value))} contentStyle={tooltipStyle} />
-                    <Bar dataKey="value" name="Saldo" fill={PRIMARY} radius={[0, 4, 4, 0]} barSize={18}><LabelList dataKey="share" position="right" fill="#1d2623" fontSize={12} /></Bar>
+                    <Tooltip cursor={{ fill: chart.cursor }} formatter={(value) => money(Number(value))} contentStyle={tooltipStyle} />
+                    <Bar dataKey="value" name="Saldo" fill={PRIMARY} radius={[0, 4, 4, 0]} barSize={18}><LabelList dataKey="share" position="right" fill={chart.label} fontSize={12} /></Bar>
                   </BarChart>
                 </ResponsiveContainer> : <NoData text="Sem saldo para distribuir" />}
               </Card>
@@ -306,11 +306,11 @@ export default function InvestmentsPage() {
                   <BarChart data={comparison} layout="vertical" margin={{ top: 0, right: 100, left: 0, bottom: 0 }}>
                     <XAxis type="number" hide />
                     <YAxis type="category" dataKey="name" axisLine={false} tickLine={false} tick={tick} width={110} />
-                    <ReferenceLine x={0} stroke="#a9b5af" />
-                    <Tooltip cursor={{ fill: '#f3f6f4' }} formatter={(value) => cash(Number(value))} contentStyle={tooltipStyle} />
+                    <ReferenceLine x={0} stroke={chart.axis} />
+                    <Tooltip cursor={{ fill: chart.cursor }} formatter={(value) => cash(Number(value))} contentStyle={tooltipStyle} />
                     <Bar dataKey="value" name="Valor" radius={4} barSize={22}>
                       {comparison.map((item, index) => <Cell key={item.name} fill={index ? SECONDARY : PRIMARY} />)}
-                      <LabelList dataKey="value" position="right" fill="#1d2623" fontSize={12} formatter={(value) => cash(Number(value))} />
+                      <LabelList dataKey="value" position="right" fill={chart.label} fontSize={12} formatter={(value) => cash(Number(value))} />
                     </Bar>
                   </BarChart>
                 </ResponsiveContainer> : <NoData text="O histórico disponível não permite separar a valorização" />}

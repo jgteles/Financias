@@ -16,12 +16,12 @@ export default function ForgotPasswordPage() {
     <div className="auth-form">
       <Typography.Title level={2}>Recuperar senha</Typography.Title>
       {sent ? (
-        <Alert className="auth-alert" type="success" showIcon message="Se o e-mail estiver cadastrado, enviaremos instruções de recuperação." />
+        <Alert className="auth-alert" type="success" showIcon title="Se o e-mail estiver cadastrado, enviaremos instruções de recuperação." />
       ) : (
         <form onSubmit={handleSubmit(() => setSent(true))}>
           <Typography.Paragraph type="secondary">Informe o e-mail associado à sua conta.</Typography.Paragraph>
-          <Form.Item label="E-mail" validateStatus={errors.email ? 'error' : undefined} help={errors.email?.message}>
-            <Controller control={control} name="email" render={({ field }) => <Input {...field} type="email" size="large" autoComplete="email" />} />
+          <Form.Item layout="vertical" colon={false} htmlFor="email" label="E-mail" validateStatus={errors.email ? 'error' : undefined} help={errors.email?.message}>
+            <Controller control={control} name="email" render={({ field }) => <Input {...field} id="email" type="email" size="large" autoComplete="email" />} />
           </Form.Item>
           <Button type="primary" htmlType="submit" size="large" block>Enviar instruções</Button>
         </form>

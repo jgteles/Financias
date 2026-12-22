@@ -31,15 +31,15 @@ export default function RegisterPage() {
     <form onSubmit={handleSubmit(submit)} className="auth-form">
       <Typography.Title level={2}>Crie sua conta</Typography.Title>
       <Typography.Paragraph type="secondary">Comece a organizar suas finanças em um único lugar.</Typography.Paragraph>
-      {error && <Alert className="auth-alert" type="error" showIcon message={error} />}
-      <Form.Item label="Nome de usuário" validateStatus={errors.username ? 'error' : undefined} help={errors.username?.message}>
-        <Controller control={control} name="username" render={({ field }) => <Input {...field} size="large" autoComplete="username" />} />
+      {error && <Alert className="auth-alert" type="error" showIcon title={error} />}
+      <Form.Item layout="vertical" colon={false} htmlFor="username" label="Nome de usuário" validateStatus={errors.username ? 'error' : undefined} help={errors.username?.message}>
+        <Controller control={control} name="username" render={({ field }) => <Input {...field} id="username" size="large" autoComplete="username" />} />
       </Form.Item>
-      <Form.Item label="E-mail" validateStatus={errors.email ? 'error' : undefined} help={errors.email?.message}>
-        <Controller control={control} name="email" render={({ field }) => <Input {...field} type="email" size="large" autoComplete="email" />} />
+      <Form.Item layout="vertical" colon={false} htmlFor="email" label="E-mail" validateStatus={errors.email ? 'error' : undefined} help={errors.email?.message}>
+        <Controller control={control} name="email" render={({ field }) => <Input {...field} id="email" type="email" size="large" autoComplete="email" />} />
       </Form.Item>
-      <Form.Item label="Senha" validateStatus={errors.password ? 'error' : undefined} help={errors.password?.message}>
-        <Controller control={control} name="password" render={({ field }) => <Input.Password {...field} size="large" autoComplete="new-password" />} />
+      <Form.Item layout="vertical" colon={false} htmlFor="password" label="Senha" validateStatus={errors.password ? 'error' : undefined} help={errors.password?.message}>
+        <Controller control={control} name="password" render={({ field }) => <Input.Password {...field} id="password" size="large" autoComplete="new-password" />} />
       </Form.Item>
       <Button type="primary" htmlType="submit" size="large" block loading={isSubmitting}>Criar conta</Button>
       <Typography.Paragraph className="auth-footer" type="secondary">Já possui conta? <Link to="/login">Entrar</Link></Typography.Paragraph>

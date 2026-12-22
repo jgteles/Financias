@@ -10,6 +10,7 @@ from apps.accounts.models import BankAccount
 from apps.investments.tasks import sync_connection_investments
 from apps.transactions.models import BankTransaction
 
+from .institutions import resolve_institution_name
 from .models import BankingConnection
 from .services import PluggyClient, PluggyPermanentError, PluggyTemporaryError
 
@@ -34,7 +35,10 @@ def date_value(value):
 
 @shared_task(bind=True, max_retries=5, default_retry_delay=60, rate_limit="60/m")
 def sync_banking_connection(self, connection_id):
-    connection = BankingConnection.objects.filter(id=connection_id).first()
+    # Uma conta desconectada não existe mais na Pluggy; um aviso atrasado não pode reativá-la.
+    connection = BankingConnection.objects.filter(id=connection_id).exclude(
+        status=BankingConnection.Status.DISCONNECTED
+    ).first()
     if not connection:
         return
 
@@ -48,7 +52,6 @@ def sync_banking_connection(self, connection_id):
     try:
         item = client.get_item(connection.item_id)
         raw_status = str(item.get("status", "UPDATING")).upper()
-        institution = item.get("connector", {}).get("name", connection.institution_name)
 
         status_mapping = {
             "PENDING": BankingConnection.Status.PENDING,
@@ -59,7 +62,6 @@ def sync_banking_connection(self, connection_id):
             "DISCONNECTED": BankingConnection.Status.DISCONNECTED,
         }
         connection.status = status_mapping.get(raw_status, BankingConnection.Status.CONNECTED)
-        connection.institution_name = institution or connection.institution_name
         connection.consent_expires_at = date_value(item.get("consentExpiresAt"))
         connection.metadata = {
             key: item.get(key)
@@ -68,6 +70,9 @@ def sync_banking_connection(self, connection_id):
         }
 
         accounts_payload = client.get_accounts(connection.item_id)
+        connection.institution_name = resolve_institution_name(
+            (item.get("connector") or {}).get("name", ""), accounts_payload, connection.institution_name,
+        )
         latest_transaction_created_at = connection.last_transaction_created_at
 
         for account_payload in accounts_payload:
