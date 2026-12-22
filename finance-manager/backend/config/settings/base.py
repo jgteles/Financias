@@ -10,7 +10,8 @@ BASE_DIR = Path(__file__).resolve().parent.parent.parent
 env = environ.Env(DEBUG=(bool, False))
 environ.Env.read_env(BASE_DIR / ".env")
 
-SECRET_KEY = env("SECRET_KEY", default="unsafe-development-key-change-me")
+INSECURE_SECRET_KEY = "unsafe-development-key-change-me"
+SECRET_KEY = env("SECRET_KEY", default=INSECURE_SECRET_KEY)
 DEBUG = env.bool("DEBUG", default=True)
 ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=["localhost", "127.0.0.1", "backend"])
 
@@ -108,6 +109,12 @@ SPECTACULAR_SETTINGS = {
     "SERVE_INCLUDE_SCHEMA": False,
 }
 
+# "celery" no Docker; "vercel" usa a Vercel Queues (config/jobs.py).
+JOB_BACKEND = "celery"
+CRON_SECRET = ""
+# None deixa o cadastro aberto; uma lista aceita só esses e-mails.
+SIGNUP_ALLOWED_EMAILS = None
+
 CELERY_BROKER_URL = env("REDIS_URL", default="redis://localhost:6379/0")
 CELERY_RESULT_BACKEND = env("REDIS_URL", default="redis://localhost:6379/0")
 CELERY_TASK_ALWAYS_EAGER = False
@@ -132,4 +139,5 @@ PLUGGY_API_URL = env("PLUGGY_API_URL", default="https://api.pluggy.ai")
 PLUGGY_CLIENT_ID = env("PLUGGY_CLIENT_ID", default="")
 PLUGGY_CLIENT_KEY = env("PLUGGY_CLIENT_KEY", default="")
 PLUGGY_WEBHOOK_SECRET = env("PLUGGY_WEBHOOK_SECRET", default="")
+PLUGGY_WEBHOOK_REQUIRE_SIGNATURE = False
 PLUGGY_ENVIRONMENT = env("PLUGGY_ENVIRONMENT", default="sandbox")

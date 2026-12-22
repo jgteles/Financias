@@ -24,3 +24,7 @@ mobile/app/.env
 .vscode/
 .idea/
 .DS_Store
+
+# Cópias do banco e Vercel
+backups/
+.vercel/

@@ -199,7 +199,7 @@ class SnapshotSerializer(serializers.Serializer):
 
 
 class B3ImportRequestSerializer(serializers.Serializer):
-    MAX_FILE_SIZE = 5 * 1024 * 1024
+    MAX_FILE_SIZE = 4 * 1024 * 1024  # A Vercel recusa requisições acima de 4,5 MB.
 
     file = serializers.FileField(help_text="Extrato de Negociação ou de Movimentação da B3 (.xlsx)")
     connection = serializers.IntegerField(min_value=1)
@@ -210,7 +210,7 @@ class B3ImportRequestSerializer(serializers.Serializer):
 
     def validate_file(self, value):
         if value.size > self.MAX_FILE_SIZE:
-            raise serializers.ValidationError("O arquivo deve ter no máximo 5 MB. Exporte um período menor.")
+            raise serializers.ValidationError("O arquivo deve ter no máximo 4 MB. Exporte um período menor.")
         return value
 
 

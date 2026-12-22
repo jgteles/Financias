@@ -1,0 +1,23 @@
+# Só a Vercel usa este arquivo. As dependências continuam no requirements.txt, lido abaixo.
+[project]
+name = "finance-manager-backend"
+version = "0.1.0"
+requires-python = "==3.12.*"
+dynamic = ["dependencies"]
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = []
+py-modules = []
+
+[tool.setuptools.dynamic]
+dependencies = { file = ["requirements.txt"] }
+
+[tool.vercel]
+entrypoint = "config.wsgi:application"
+
+[[tool.vercel.subscribers]]
+entrypoint = "config.queue_worker"

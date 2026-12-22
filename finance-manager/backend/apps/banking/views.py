@@ -126,6 +126,8 @@ class PluggyWebhookView(APIView):
     @extend_schema(request=PluggyWebhookSerializer, responses={202: None, 400: None, 401: None})
     def post(self, request):
         secret = settings.PLUGGY_WEBHOOK_SECRET
+        if not secret and settings.PLUGGY_WEBHOOK_REQUIRE_SIGNATURE:
+            return Response({"detail": "Webhook sem assinatura configurada."}, status=status.HTTP_401_UNAUTHORIZED)
         if secret:
             signature_header = request.headers.get("X-Pluggy-Signature", "")
             parts = dict(part.strip().split("=", 1) for part in signature_header.split(",") if "=" in part)

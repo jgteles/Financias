@@ -130,6 +130,70 @@ Para usar fora de casa, o acesso é pelo Tailscale, uma rede privada entre os se
 
 Não use `tailscale funnel`: ele publica o endereço na internet aberta, e este ambiente é de desenvolvimento.
 
+## Publicar na Vercel e no Supabase
+
+O app funciona com o computador desligado: site, API e tarefas na Vercel, banco no Supabase. O Docker continua sendo o ambiente de desenvolvimento e não muda.
+
+| Docker | Nuvem |
+|---|---|
+| Vite e `/api` pelo proxy | `vercel.json`: site e API no mesmo endereço |
+| Celery e Redis | Vercel Queues (`config/jobs.py` e `config/queue_worker.py`) |
+| `celery-beat` | Vercel Cron (`config/cron.py`): sincroniza entre 21h e 22h e registra o dia entre 23h e 0h (Manaus) |
+| PostgreSQL local | Supabase |
+
+As tarefas continuam com `@shared_task` e `.delay()`; `JOB_BACKEND` escolhe para onde vão. Os serviços e as filas da Vercel estão em beta.
+
+### 1. Supabase
+
+1. Crie um projeto na região South America (São Paulo) e guarde a senha do banco.
+2. Em Data API, desative a API. As migrations também retiram o acesso dela às tabelas, como segunda proteção.
+3. Em Connect, copie a conexão **Session pooler** (porta 5432) para um arquivo `.env.supabase`, que o Git ignora:
+
+   ```text
+   SUPABASE_DB_URL=postgresql://postgres.<projeto>:<senha>@<servidor>.pooler.supabase.com:5432/postgres
+   ```
+
+   Se a senha tiver símbolos, use a forma codificada para URL (`@` vira `%40`, por exemplo).
+4. Com o Docker ligado, copie os dados. O script recusa um banco que não esteja vazio e não altera o local:
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File infrastructure\supabase\migrar-dados.ps1
+   ```
+
+### 2. Vercel
+
+1. Importe o repositório do GitHub e escolha `finance-manager` como **Root Directory**.
+2. Cadastre as variáveis, só no ambiente **Production**, antes do primeiro deploy:
+
+   | Variável | Valor |
+   |---|---|
+   | `DJANGO_SETTINGS_MODULE` | `config.settings.vercel` |
+   | `DATABASE_URL` | conexão **Transaction pooler** do Supabase (porta 6543) |
+   | `SECRET_KEY` | texto aleatório novo, com 50 caracteres ou mais |
+   | `CRON_SECRET` | outro texto aleatório, só letras e números |
+   | `PLUGGY_CLIENT_ID`, `PLUGGY_CLIENT_KEY`, `PLUGGY_ENVIRONMENT` | os mesmos do `.env` |
+   | `SIGNUP_ALLOWED_EMAILS` | e-mails que podem criar conta, separados por vírgula |
+   | `PLUGGY_WEBHOOK_SECRET` | opcional; sem ele, os avisos da Pluggy são recusados |
+
+3. Faça o deploy. O build de produção aplica as migrations; as prévias não tocam no banco.
+4. Entre com a sua conta atual, sincronize uma vez e adicione o novo endereço à Tela de Início.
+
+Depois de migrar, use só um dos dois ambientes para conectar ou remover contas: eles têm bancos separados, mas compartilham as mesmas conexões na Pluggy.
+
+### 3. Backup
+
+O plano gratuito do Supabase não inclui backup. Este comando salva uma cópia em `backups/`, fora do Git, e mantém as 30 mais recentes. A cópia não é criptografada:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File infrastructure\supabase\backup.ps1
+```
+
+### Segurança em produção
+
+- Cadastro só para os e-mails de `SIGNUP_ALLOWED_EMAILS`. Não há confirmação por e-mail, então retire o endereço da lista depois que a pessoa criar a conta.
+- Até 10 tentativas de acesso por hora para cada e-mail e 20 para cada endereço de rede.
+- Sem `SECRET_KEY` forte o app não inicia, e a documentação da API fica fechada.
+
 ## Execução local sem Docker
 
 Backend:
