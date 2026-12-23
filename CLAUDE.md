@@ -1,3 +1,72 @@
+# Finance Manager: guia do projeto
+
+App de finanças pessoais em português brasileiro. O código fica em `finance-manager/`: API Django em `backend/`, site React em `frontend/web/`.
+
+As skills de design vêm da coleção web-design de [MengTo/Skills](https://github.com/MengTo/Skills) e ficam em `~/.claude/skills`. A estrutura deste guia segue o `CLAUDE.md` desse repositório.
+
+## O que fazer aqui
+
+- Melhorar as telas do app, que hoje são login, cadastro, painel, contas, gastos e investimentos.
+- Criar páginas de divulgação, como uma landing page.
+- Manter a API e as regras de cálculo. Leia `backend/apps/investments/README.md` antes de mexer em rentabilidade.
+
+## Contrato do front-end
+
+- React 18, Vite, TypeScript, Ant Design 6 e Recharts. Textos da interface em português.
+- As cores ficam em `src/styles.css` e em `src/theme.ts`. Mude os dois juntos.
+- O visual atual é escuro, com amarelo `#ffde21` e fonte Hanken Grotesk. Preserve isso, a menos que o usuário peça um redesign.
+- O projeto não usa Tailwind, GSAP, Lenis nem Three.js. Traduza os exemplos das skills para o CSS do projeto e pergunte antes de instalar uma dependência.
+
+## Qual skill usar
+
+Escolha a skill mais específica para o pedido. Por página, use uma skill de estrutura, no máximo uma de estilo e um ou dois efeitos. Skills de estilo trazem paletas próprias que brigam entre si e com o visual do app.
+
+| Momento | Skill |
+| --- | --- |
+| Estrutura e texto de uma landing page | `landing-page` |
+| Landing page com o app como prova central | `product-proof-saas` |
+| Mostrar o app funcionando dentro da página | `html-demo` |
+| Site com muito movimento e direção de arte | `build-awwwards-quality-sites` |
+| Página de preços | `pricing-page` |
+| Decidir duração, curva e coreografia das animações | `animation-systems` |
+| Elementos que aparecem ao rolar | `animation-on-scroll` |
+| Título revelado palavra por palavra | `staggered-word-reveal` |
+| História do produto que avança com a rolagem | `gsap-scrolltrigger-storytelling` |
+| Explicar um processo em etapas | `scroll-progress-timeline` |
+| Escrever ou depurar GSAP | `gsap` |
+| Cena 3D | `threejs` |
+| Estilo escuro próximo ao do app | `framed-tech-dark-border-gradient` |
+
+- Nas telas internas do app, mexa pouco: leitura rápida e consistência vêm antes de efeito. WebGL, cursores animados e rolagem cinematográfica são só para páginas de divulgação.
+- `image-to-code` foi escrita para o Codex e começa gerando imagens. Use só se o usuário pedir pelo nome.
+- Outras skills da coleção podem ser usadas quando o pedido citar o efeito ou o estilo delas.
+
+## Estilo
+
+- Escreva de forma prática, direta e fácil de percorrer.
+- Prefira limites e valores definidos: durações, espaçamento, hierarquia.
+- Sem enrolação.
+
+## Segurança
+
+- Não inclua segredos, chaves de API nem tokens. O `.env` não é versionado.
+- Não use dados financeiros reais do usuário em telas de exemplo, capturas ou landing pages. Use dados fictícios.
+- Não invente depoimentos, clientes nem números de resultado.
+
+## Fluxo sugerido
+
+1. Identifique a skill mais específica e leia o `SKILL.md` dela.
+2. Leia a tela e os componentes que vão mudar.
+3. Faça mudanças pequenas.
+4. Respeite `prefers-reduced-motion` em toda animação e confira a página no celular e no desktop.
+5. Rode `npm run build` em `finance-manager/frontend/web`. Se mexeu na API, rode também `docker compose exec backend python manage.py test` em `finance-manager`.
+
+## Git
+
+Trabalhe direto na pasta principal, sem worktree nem branch nova. Commit e push são do usuário.
+
+---
+
 ### Run the self-hosted runner setup walkthrough
 
 Source: https://code.claude.com/docs/en/cli-reference
